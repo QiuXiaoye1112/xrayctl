@@ -379,22 +379,9 @@ install_quick_command() {
   meta_resource_register "quickSymlink" "$QUICK_SYMLINK"
 }
 
-obfs_server_bin() {
-  if [[ -n ${XRAYCTL_OBFS_SERVER_BIN:-} ]]; then
-    printf '%s\n' "$XRAYCTL_OBFS_SERVER_BIN"
-  elif [[ $OBFS_SERVER_BIN != /usr/local/bin/obfs-server ]]; then
-    printf '%s\n' "$OBFS_SERVER_BIN"
-  elif [[ -x $OBFS_SERVER_BIN ]]; then
-    printf '%s\n' "$OBFS_SERVER_BIN"
-  elif command_exists obfs-server; then
-    command -v obfs-server
-  else
-    printf '%s\n' "$OBFS_SERVER_BIN"
-  fi
-}
-
 obfs_server_installed() {
-  [[ -x $(obfs_server_bin) ]]
+  [[ -f $OBFS_SERVER_BIN && -x $OBFS_SERVER_BIN && -x /usr/bin/python3 ]] &&
+    grep -Fxq '# xrayctl HTTP obfuscation relay' "$OBFS_SERVER_BIN"
 }
 
 obfs_service_name() { printf 'xrayctl-obfs-%s\n' "$1"; }
@@ -650,45 +637,45 @@ EOF
 }
 
 obfs_service_setup() {
-  local tag=$1 apply_runtime=${2:-1} listen="" port="" local_port="" obfs_bin svc init_sys unit_path bind_arg
+  local tag=$1 apply_runtime=${2:-1} listen="" port="" local_port="" svc init_sys unit_path bind_arg existing=0
   [[ -r $META_FILE ]] || return 1
   jq -e --arg tag "$tag" '.inbounds[$tag].obfs.enabled==true' "$META_FILE" >/dev/null 2>&1 || return 1
   listen=$(jq -r --arg tag "$tag" '.inbounds[$tag].obfs.listen // "0.0.0.0"' "$META_FILE")
   port=$(jq -r --arg tag "$tag" '.inbounds[$tag].obfs.port // empty' "$META_FILE")
   local_port=$(jq -r --arg tag "$tag" '.inbounds[$tag].obfs.localPort // empty' "$META_FILE")
-  if ! validate_port "$port" || ! validate_port "$local_port"; then
-    error "入站 ${tag} 的混淆端口元数据无效。"
+  if ! normalize_socket_ip "$listen" >/dev/null || ! validate_port "$port" || ! validate_port "$local_port"; then
+    error "入站 ${tag} 的混淆监听地址或端口无效。"
     return 1
   fi
-  # simple-obfs sets IPV6_V6ONLY when given an explicit -s address.
-  # Omitting -s lets it use its built-in dual-stack wildcard.
+  ensure_obfs_server_installed || return 1
+  # An explicit IPv6 bind is IPv6-only. Omitting -s enables dual-stack.
   bind_arg="-s ${listen} "
   if [[ $listen == :: && $(inbound_obfs_field "$tag" dualStack) == true ]]; then bind_arg=""; fi
-  obfs_bin=$(obfs_server_bin)
   svc=$(obfs_service_name "$tag")
   init_sys=$(platform_init_system 2>/dev/null || true)
+  if obfs_service_exists "$tag"; then existing=1; fi
   case $init_sys in
     systemd)
       unit_path=$(obfs_systemd_unit_path "$tag")
       install -d -m 755 "$SYSTEMD_UNIT_DIR" || return 1
-      cat >"$unit_path" <<EOF
+      cat >"$unit_path" <<EOF || return 1
 # managed by xrayctl
 [Unit]
-Description=xrayctl simple-obfs server (${tag})
+Description=xrayctl HTTP obfuscation relay (${tag})
 After=network.target ${SYSTEMD_UNIT}
 
 [Service]
 Type=simple
-ExecStart=${obfs_bin} ${bind_arg}-p ${port} --obfs http -r 127.0.0.1:${local_port}
+ExecStart=${OBFS_SERVER_BIN} ${bind_arg}-p ${port} --backend-port ${local_port}
 Restart=on-failure
 RestartSec=3
 
 [Install]
 WantedBy=multi-user.target
 EOF
-      chmod 644 "$unit_path"
+      chmod 644 "$unit_path" || return 1
       platform_daemon_reload
-      if service_exists || service_is_active; then
+      if ((existing == 0)) && { service_exists || service_is_active; }; then
         systemctl enable "$svc" >/dev/null 2>&1 || true
       fi
       if ((apply_runtime == 1)) && service_is_active; then
@@ -698,13 +685,13 @@ EOF
     openrc)
       unit_path=$(obfs_openrc_service_path "$tag")
       install -d -m 755 "$OPENRC_INIT_DIR" "$LOG_DIR" || return 1
-      cat >"$unit_path" <<EOF
+      cat >"$unit_path" <<EOF || return 1
 #!/sbin/openrc-run
 # managed by xrayctl
-name="xrayctl obfs-server (${tag})"
-description="xrayctl simple-obfs server (${tag})"
-command="${obfs_bin}"
-command_args="${bind_arg}-p ${port} --obfs http -r 127.0.0.1:${local_port}"
+name="xrayctl HTTP obfuscation relay (${tag})"
+description="xrayctl HTTP obfuscation relay (${tag})"
+command="${OBFS_SERVER_BIN}"
+command_args="${bind_arg}-p ${port} --backend-port ${local_port}"
 command_background=true
 pidfile="/run/${svc}.pid"
 output_log="${LOG_DIR}/obfs-${tag}.log"
@@ -712,8 +699,8 @@ error_log="${LOG_DIR}/obfs-${tag}-error.log"
 
 $(printf 'depend() { need net; after %s; }' "$SERVICE_NAME")
 EOF
-      chmod 755 "$unit_path"
-      if service_exists || service_is_active; then
+      chmod 755 "$unit_path" || return 1
+      if ((existing == 0)) && { service_exists || service_is_active; }; then
         rc-update add "$svc" default >/dev/null 2>&1 || true
       fi
       if ((apply_runtime == 1)) && service_is_active; then
@@ -795,45 +782,47 @@ obfs_remove_all_services() {
 }
 
 obfs_services_sync_action() {
-  local action=$1 tag svc init_sys rc=0
+  local action=$1 tag svc init_sys unit_path entry tcp_action rc=0
   init_sys=$(platform_init_system 2>/dev/null || true)
   [[ -n $init_sys ]] || return 0
   while IFS= read -r tag; do
     [[ -n $tag ]] || continue
     svc=$(obfs_service_name "$tag")
-    if ! obfs_service_exists "$tag"; then
-      [[ $action == stop || $action == disable ]] && continue
-      obfs_service_setup "$tag" 0 || { rc=1; continue; }
+    tcp_action=${action/enable/start}
+    if [[ $action != stop && $action != disable ]]; then
+      ensure_obfs_server_installed || return 1
+      case $init_sys in
+        systemd) unit_path=$(obfs_systemd_unit_path "$tag"); entry="ExecStart=${OBFS_SERVER_BIN} " ;;
+        openrc) unit_path=$(obfs_openrc_service_path "$tag"); entry="command=\"${OBFS_SERVER_BIN}\"" ;;
+      esac
+      if ! obfs_service_exists "$tag" || ! grep -Fq -- "$entry" "$unit_path" ||
+         ! grep -Fq -- ' --backend-port ' "$unit_path"; then
+        if obfs_service_exists "$tag" && obfs_service_is_active "$tag"; then tcp_action=restart; fi
+        obfs_service_setup "$tag" 0 || { rc=1; continue; }
+      fi
+    elif ! obfs_service_exists "$tag"; then
+      continue
     fi
     case $action in
-      start)
+      start|enable|restart)
         case $init_sys in
-          systemd) systemctl start "$svc" || rc=1 ;;
-          openrc) platform_openrc_service "$svc" start || rc=1 ;;
+          systemd)
+            if [[ $action == enable ]]; then systemctl enable "$svc" >/dev/null 2>&1 || rc=1; fi
+            systemctl "$tcp_action" "$svc" || rc=1
+            ;;
+          openrc)
+            if [[ $action == enable ]]; then rc-update add "$svc" default >/dev/null 2>&1 || rc=1; fi
+            if [[ $tcp_action == restart ]] && ! obfs_service_is_active "$tag"; then
+              platform_openrc_service "$svc" zap >/dev/null 2>&1 || true
+              rm -f "/run/${svc}.pid"
+              tcp_action=start
+            fi
+            platform_openrc_service "$svc" "$tcp_action" || rc=1
+            ;;
         esac
         ;;
       stop)
         obfs_service_stop "$tag"
-        ;;
-      restart)
-        case $init_sys in
-          systemd) systemctl restart "$svc" || rc=1 ;;
-          openrc)
-            if obfs_service_is_active "$tag"; then
-              platform_openrc_service "$svc" restart || rc=1
-            else
-              platform_openrc_service "$svc" zap >/dev/null 2>&1 || true
-              rm -f "/run/${svc}.pid"
-              platform_openrc_service "$svc" start || rc=1
-            fi
-            ;;
-        esac
-        ;;
-      enable)
-        case $init_sys in
-          systemd) systemctl enable "$svc" >/dev/null 2>&1 || rc=1; systemctl start "$svc" || rc=1 ;;
-          openrc) rc-update add "$svc" default >/dev/null 2>&1 || rc=1; platform_openrc_service "$svc" start || rc=1 ;;
-        esac
         ;;
       disable)
         obfs_service_stop "$tag"
@@ -931,117 +920,64 @@ obfs_services_reconcile() {
 
 _obfs_sync_menu_action() {
   local action=$1 tags
-  ensure_runtime_dependencies obfs-service
+  ensure_runtime_dependencies obfs-service || return 1
   tags=$(obfs_configured_tags)
   if [[ -z $tags ]]; then
     info "当前没有启用 HTTP 混淆的入站。"
     return 0
   fi
-  obfs_services_sync_action "$action"
+  obfs_services_sync_action "$action" || return 1
   info "obfs-server 服务操作完成：${action}"
 }
 
-_obfs_run_install_step() {
-  local log_file=$1
-  shift
-  if ( "$@" ) >"$log_file" 2>&1; then
-    return 0
+_obfs_install_server() {
+  local candidate
+  if [[ -L $OBFS_SERVER_BIN ]] ||
+     { [[ -e $OBFS_SERVER_BIN ]] &&
+       ! grep -Fxq '# xrayctl HTTP obfuscation relay' "$OBFS_SERVER_BIN" 2>/dev/null &&
+       ! jq -e --arg path "$OBFS_SERVER_BIN" '.managedResources.simpleObfsBin==$path' "$META_FILE" >/dev/null 2>&1; }; then
+    error "混淆组件路径已被占用：${OBFS_SERVER_BIN}"
+    return 1
   fi
-  warn "操作失败，最近的诊断信息："
-  tail -n 30 "$log_file" >&2
-  return 1
-}
-
-_build_simple_obfs_from_source() {
-  local manager build_dir target_bin install_dir log_file
-  manager=$(pkg_manager) || die "未识别包管理器，无法安装构建 simple-obfs 所需依赖。"
-  build_dir=$(mktemp -d "$(runtime_tmp_dir)/xrayctl-obfs-build.XXXXXX") || return 1
-  log_file="${build_dir}/install.log"
-  local -a dependencies
-  case $manager in
-    apt) dependencies=(git build-essential autoconf automake libtool pkg-config libev-dev libc-ares-dev) ;;
-    apk) dependencies=(git build-base autoconf automake libtool pkgconf libev-dev c-ares-dev linux-headers) ;;
-    dnf|yum) dependencies=(git gcc make autoconf automake libtool pkgconfig libev-devel c-ares-devel) ;;
-    pacman) dependencies=(git base-devel autoconf automake libtool pkgconf libev c-ares) ;;
-    zypper) dependencies=(git gcc make autoconf automake libtool pkg-config libev-devel libcares-devel) ;;
-  esac
-  if ! _obfs_run_install_step "$log_file" install_packages "${dependencies[@]}"; then
-    rm -rf "$build_dir"
-    die "安装 simple-obfs 构建依赖失败。"
-  fi
-  if ! _obfs_run_install_step "$log_file" run_bounded 300 git clone --recursive --depth 1 "$SIMPLE_OBFS_REPO_URL" "${build_dir}/simple-obfs"; then
-    rm -rf "$build_dir"
-    die "下载 simple-obfs 源码失败。"
-  fi
-  if ! (
-    cd "${build_dir}/simple-obfs" &&
-    { sed -i 's/-Werror//g' configure.ac Makefile.am src/Makefile.am 2>/dev/null || true; } &&
-    ./autogen.sh &&
-    ./configure --disable-documentation &&
-    make
-  ) >"$log_file" 2>&1; then
-    warn "编译失败，最近的诊断信息："
-    tail -n 30 "$log_file" >&2
-    rm -rf "$build_dir"
-    die "编译 simple-obfs 失败。"
-  fi
-  target_bin=$(find "${build_dir}/simple-obfs/src" -maxdepth 1 -type f -name 'obfs-server' | head -n1 || true)
-  if [[ -z $target_bin || ! -f $target_bin ]]; then
-    rm -rf "$build_dir"
-    die "编译完成但未找到 obfs-server 二进制。"
-  fi
-  install_dir=$(dirname "$OBFS_SERVER_BIN")
-  install -d -m 755 "$install_dir" || { rm -rf "$build_dir"; return 1; }
-  install -m 755 "$target_bin" "$OBFS_SERVER_BIN" || { rm -rf "$build_dir"; return 1; }
-  rm -rf "$build_dir"
-  meta_resource_register "simpleObfsBin" "$OBFS_SERVER_BIN"
-  info "simple-obfs 已从源码安装/更新：${OBFS_SERVER_BIN}"
-}
-
-install_or_update_simple_obfs() {
-  ensure_runtime_dependencies obfs-install
-  local manager="" preinstalled=0 managed_pkg=0
-  obfs_server_installed && preinstalled=1
-  manager=$(pkg_manager || true)
-  if [[ -r $META_FILE ]] && jq -e '.managedResources.simpleObfsPackage=="simple-obfs"' "$META_FILE" >/dev/null 2>&1; then
-    managed_pkg=1
-  fi
-  info "正在安装 simple-obfs，请稍候。"
-  if [[ $manager == apt && ! -x $OBFS_SERVER_BIN ]]; then
-    DEBIAN_FRONTEND=noninteractive apt_get_guarded update -y >/dev/null 2>&1 || true
-    if DEBIAN_FRONTEND=noninteractive apt_get_guarded install -y --no-install-recommends simple-obfs >/dev/null 2>&1 && obfs_server_installed; then
-      if ((preinstalled == 0 || managed_pkg == 1)); then
-        meta_resource_register "simpleObfsPackage" "simple-obfs"
-      fi
-      obfs_services_sync_action restart || true
-      info "simple-obfs 已安装/更新：$(obfs_server_bin)"
-      return 0
-    fi
-  elif [[ $manager == apk && ! -x $OBFS_SERVER_BIN ]]; then
-    if apk add --no-cache simple-obfs >/dev/null 2>&1 && obfs_server_installed; then
-      if ((preinstalled == 0 || managed_pkg == 1)); then
-        meta_resource_register "simpleObfsPackage" "simple-obfs"
-      fi
-      obfs_services_sync_action restart || true
-      info "simple-obfs 已安装/更新：$(obfs_server_bin)"
-      return 0
+  if [[ ! -x /usr/bin/python3 ]]; then
+    if [[ $(pkg_manager) == pacman ]]; then
+      install_packages python || return 1
+    else
+      install_packages python3 || return 1
     fi
   fi
-  _build_simple_obfs_from_source || return 1
-  obfs_services_sync_action restart || true
+  [[ -x /usr/bin/python3 ]] || { error "HTTP 混淆组件需要 /usr/bin/python3。"; return 1; }
+  install -d -m 755 "$(dirname "$OBFS_SERVER_BIN")" || return 1
+  candidate=$(mktemp "${OBFS_SERVER_BIN}.XXXXXX") || return 1
+  if ! _obfs_write_server >"$candidate" || ! chmod 755 "$candidate" ||
+     ! "$candidate" --help >/dev/null || ! mv -fT -- "$candidate" "$OBFS_SERVER_BIN"; then
+    rm -f -- "$candidate"
+    error "安装 HTTP 混淆组件失败。"
+    return 1
+  fi
+  meta_resource_register "obfsServerBin" "$OBFS_SERVER_BIN"
 }
 
-ensure_simple_obfs_installed() {
-  obfs_server_installed && return 0
-  [[ ${XRAYCTL_TESTING:-0} != 1 ]] || return 0
-  install_or_update_simple_obfs
+install_or_update_obfs_server() {
+  ensure_runtime_dependencies obfs-install || return 1
+  _obfs_install_server || return 1
+  obfs_services_sync_action restart || return 1
+  info "HTTP 混淆组件已安装/更新：${OBFS_SERVER_BIN}"
+}
+
+ensure_obfs_server_installed() {
+  obfs_server_installed || _obfs_install_server
 }
 
 _obfs_uninstall_owned_binary_and_pkg() {
-  local meta_src=${1:-$META_FILE} owned_bin="" owned_pkg="" manager=""
+  local meta_src=${1:-$META_FILE} managed_bin="" owned_bin="" owned_pkg="" manager=""
   if [[ -r $meta_src ]]; then
+    managed_bin=$(jq -r '.managedResources.obfsServerBin // empty' "$meta_src" 2>/dev/null || true)
     owned_bin=$(jq -r '.managedResources.simpleObfsBin // empty' "$meta_src" 2>/dev/null || true)
     owned_pkg=$(jq -r '.managedResources.simpleObfsPackage // empty' "$meta_src" 2>/dev/null || true)
+  fi
+  if [[ -f $managed_bin ]] && grep -Fxq '# xrayctl HTTP obfuscation relay' "$managed_bin"; then
+    rm -f -- "$managed_bin"
   fi
   if [[ -n $owned_bin && -e $owned_bin ]]; then
     rm -f -- "$owned_bin"
@@ -1054,25 +990,26 @@ _obfs_uninstall_owned_binary_and_pkg() {
     esac
   fi
   if [[ -r $META_FILE ]] && jq -e 'type=="object"' "$META_FILE" >/dev/null 2>&1; then
+    meta_resource_remove_existing "obfsServerBin"
     meta_resource_remove_existing "simpleObfsBin"
     meta_resource_remove_existing "simpleObfsPackage"
   fi
 }
 
-uninstall_simple_obfs() {
+uninstall_obfs_server() {
   local assume_yes=${1:-0} active_tags=""
   if [[ $assume_yes == --yes ]]; then assume_yes=1; fi
   ensure_runtime_dependencies obfs-uninstall
   ensure_config
   active_tags=$(obfs_configured_tags || true)
   if [[ -n $active_tags ]]; then
-    error "仍有入站正在使用 HTTP 混淆，请先删除对应入站或关闭混淆后再卸载 simple-obfs。"
+    error "仍有入站正在使用 HTTP 混淆，请先删除对应入站或关闭混淆后再卸载组件。"
     return 1
   fi
-  [[ $assume_yes == 1 ]] || confirm "确定卸载 xrayctl 管理的 simple-obfs 吗？" N || return 0
+  [[ $assume_yes == 1 ]] || confirm "确定卸载 xrayctl 管理的 HTTP 混淆组件吗？" N || return 0
   obfs_remove_all_services || true
   _obfs_uninstall_owned_binary_and_pkg
-  info "simple-obfs 已卸载。"
+  info "HTTP 混淆组件已卸载。"
 }
 
 obfs_state_summary() {
@@ -1104,10 +1041,9 @@ obfs_state_summary() {
 }
 
 show_obfs_status() {
-  local bin_path install_state svc tag listen port local_port obfs_host ss_network state_badge count=0 meta_json udp_svc udp_badge
-  bin_path=$(obfs_server_bin)
+  local install_state svc tag listen port local_port obfs_host ss_network state_badge count=0 meta_json udp_svc udp_badge
   if obfs_server_installed; then
-    install_state=$(ui_badge ok "已安装 (${bin_path})")
+    install_state=$(ui_badge ok "已安装 (${OBFS_SERVER_BIN})")
   else
     install_state=$(ui_badge muted "未安装")
   fi

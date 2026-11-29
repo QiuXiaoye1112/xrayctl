@@ -126,7 +126,8 @@ port_in_use_os() {
     if [[ $port == "$current_port" ]] &&
        { [[ $details == *"\"${own_binary}\""* || $details == *"/${own_binary}" ]] ||
          { inbound_obfs_enabled "$except" &&
-           [[ $details == *"\"${OBFS_SERVER_BIN##*/}\""* || $details == *"/${OBFS_SERVER_BIN##*/}" ]]; }; }; then
+           [[ $details == *"\"${OBFS_SERVER_BIN##*/}\""* || $details == *"/${OBFS_SERVER_BIN##*/}" ||
+              $details == *'"obfs-server"'* || $details == */obfs-server ]]; }; }; then
       if [[ $(normalize_socket_ip "$addr" || printf '*') == "$(normalize_socket_ip "$current_listen")" ]] ||
          { [[ $addr == '*' || $addr == :: || $addr == 0.0.0.0 ]] &&
            [[ $current_listen == 0.0.0.0 || $current_listen == :: ]]; }; then
@@ -218,14 +219,14 @@ add_inbound() {
   build_inbound inbound host public_key obfs_meta || return 1
   : "$public_key"
   if [[ -n $obfs_meta ]]; then
-    ensure_simple_obfs_installed || return 1
+    ensure_obfs_server_installed || return 1
   fi
   tag=$(jq -r '.tag' <<<"$inbound")
   tmp=$(temp_file)
   jq --argjson inbound "$inbound" '.inbounds += [$inbound]' "$CONFIG_FILE" >"$tmp"
   XRAYCTL_QUIET_CONFIG_APPLIED=1 state_apply_candidate_file "$tmp" state_commit_inbound_set "$tag" "$host" "$obfs_meta" || return
   if [[ -n $obfs_meta ]]; then
-    obfs_service_setup "$tag" || warn "入站已创建，但 obfs-server 服务创建或启动失败，请检查 simple-obfs 状态。"
+    obfs_service_setup "$tag" || warn "入站已创建，但 obfs-server 服务创建或启动失败，请检查 HTTP 混淆状态。"
   fi
   traffic_after_config_change || warn "入站已创建，但流量规则暂未同步，采集任务会自动重试。"
   info "入站 ${tag} 已创建并部署生效。"
@@ -345,7 +346,7 @@ rename_inbound() {
   XRAYCTL_QUIET_CONFIG_APPLIED=1 state_apply_candidate_file "$tmp" state_commit_inbound_rename "$old_tag" "$new_tag" || return
   if ((was_obfs == 1)); then
     obfs_service_remove "$old_tag"
-    obfs_service_setup "$new_tag" || warn "入站已重命名，但新 obfs-server 服务更新失败，请检查 simple-obfs 状态。"
+    obfs_service_setup "$new_tag" || warn "入站已重命名，但新 obfs-server 服务更新失败，请检查 HTTP 混淆状态。"
   fi
   traffic_after_config_change "$old_tag" "$new_tag" || warn "入站已重命名，但流量记录暂未同步，采集任务会自动重试。"
   info "入站已重命名：${old_tag} → ${new_tag}。"
@@ -544,7 +545,7 @@ modify_inbound_transport() {
       choose obfs_choice "HTTP 混淆 (simple-obfs)" "关闭" "开启" || return 1
       if [[ $obfs_choice == 2 ]]; then
         prompt_validated_value obfs_host "混淆域名 (obfs-host)" "" validate_domain "混淆域名格式无效，请重新输入。" || return 1
-        ensure_simple_obfs_installed || return 1
+        ensure_obfs_server_installed || return 1
         local_port=$(inbound_obfs_field "$tag" localPort)
         if [[ -z $local_port || $local_port == "$ext_port" ]] || ! validate_port "$local_port"; then
           suggest_available_port_excluding local_port "$ext_port" || die "无法分配内部转发端口。"
@@ -557,7 +558,7 @@ modify_inbound_transport() {
           [[ $(inbound_obfs_field "$tag" dualStack) == true ]]; }; then dual_stack=true; fi
         obfs_meta=$(_inbound_build_obfs_meta "$tag" "$obfs_host" "$ext_listen" "$ext_port" "$local_port" "$dual_stack")
         XRAYCTL_QUIET_CONFIG_APPLIED=1 state_apply_candidate_file "$tmp" state_commit_inbound_set "$tag" "$(public_host_for_tag "$tag")" "$obfs_meta" || return
-        obfs_service_setup "$tag" || warn "混淆参数已更新，但 obfs-server 服务启动失败，请检查 simple-obfs 状态。"
+        obfs_service_setup "$tag" || warn "混淆参数已更新，但 obfs-server 服务启动失败，请检查 HTTP 混淆状态。"
         traffic_after_config_change || warn "入站已修改，但流量规则暂未同步，采集任务会自动重试。"
         info "HTTP 混淆已启用/更新，请重新导出客户端分享链接。"
       else

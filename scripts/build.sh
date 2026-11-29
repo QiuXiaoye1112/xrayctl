@@ -47,6 +47,19 @@ for module in "${modules[@]:1}"; do
   sed '/^#!\/usr\/bin\/env bash$/d' "${REPO_ROOT}/src/${module}" >>"$build_tmp"
 done
 
+{
+  printf '\n# --- src/obfs_server.py ---\n'
+  cat <<'EOF'
+_obfs_write_server() {
+  cat <<'XRAYCTL_OBFS_SERVER_PY'
+EOF
+  cat "${REPO_ROOT}/src/obfs_server.py"
+  cat <<'EOF'
+XRAYCTL_OBFS_SERVER_PY
+}
+EOF
+} >>"$build_tmp"
+
 cat >>"$build_tmp" <<'EOF'
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then

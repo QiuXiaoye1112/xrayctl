@@ -16,7 +16,7 @@ export XRAYCTL_TRAFFIC_FILE="$TEST_ROOT/traffic.json"
 export XRAYCTL_LOG_DIR="$TEST_ROOT/logs"
 export XRAYCTL_SYSTEMD_UNIT_DIR="$TEST_ROOT/systemd"
 export XRAYCTL_OPENRC_INIT_DIR="$TEST_ROOT/openrc"
-export XRAYCTL_OBFS_SERVER_BIN="$TEST_ROOT/bin/obfs-server"
+export XRAYCTL_OBFS_SERVER_BIN="$TEST_ROOT/bin/xrayctl-obfs"
 export XRAYCTL_OBFS_UDP_CONFIG="$TEST_ROOT/obfs-udp.json"
 export XRAYCTL_XRAY_BIN=${XRAYCTL_REAL_XRAY_BIN:-$TEST_ROOT/missing-xray}
 export XRAYCTL_RUNTIME_OWNER XRAYCTL_RUNTIME_GROUP
@@ -24,8 +24,6 @@ XRAYCTL_RUNTIME_OWNER=$(id -un)
 XRAYCTL_RUNTIME_GROUP=$(id -gn)
 
 mkdir -p "$TEST_ROOT/bin" "$XRAYCTL_LOG_DIR" "$XRAYCTL_SYSTEMD_UNIT_DIR" "$XRAYCTL_OPENRC_INIT_DIR"
-printf '#!/bin/sh\nexit 0\n' >"$XRAYCTL_OBFS_SERVER_BIN"
-chmod 755 "$XRAYCTL_OBFS_SERVER_BIN"
 
 source "$REPO_ROOT/tests/helpers/assert.sh"
 source "$REPO_ROOT/xrayctl.sh"
@@ -33,14 +31,6 @@ trap - ERR
 trap cleanup EXIT
 original_prompt_value=$(declare -f prompt_value)
 original_choose=$(declare -f choose)
-
-# Successful install steps stay quiet; failures retain useful diagnostics.
-_obfs_run_install_step "$TEST_ROOT/install.log" bash -c 'echo download-output' >"$TEST_ROOT/install.out" 2>&1
-[[ ! -s $TEST_ROOT/install.out ]]
-if _obfs_run_install_step "$TEST_ROOT/install.log" bash -c 'echo network-failure >&2; exit 1' >"$TEST_ROOT/install.out" 2>&1; then
-  fail "failed obfs installation step must return failure"
-fi
-grep -Fq 'network-failure' "$TEST_ROOT/install.out"
 
 ensure_runtime_dependencies() { :; }
 setup_runtime_access() { :; }
@@ -133,7 +123,7 @@ assert_eq "$expected" "$(dispatch subscription | base64 --decode)" "all-inbound 
     return 0
   }
   journalctl() { printf 'obfs-journal-line:%s\n' "$(printf ' %s' "$@")"; }
-  rc-service() { printf 'rc-service %s\n' "$*" >>"$SYSTEMCTL_LOG"; return 0; }
+  rc-service() { local IFS=' '; printf 'rc-service %s\n' "$*" >>"$SYSTEMCTL_LOG"; return 0; }
   rc-update() { printf 'rc-update %s\n' "$*" >>"$SYSTEMCTL_LOG"; return 0; }
 
   # Exercise mandatory obfs-host validation (reject empty and invalid domain, accept valid domain).
@@ -171,7 +161,7 @@ assert_eq "$expected" "$(dispatch subscription | base64 --decode)" "all-inbound 
   jq -e --argjson lp "$local_port" '.inbounds["ss2022-obfs"].obfs | .enabled==true and .type=="http" and .host=="obfs.example.com" and .listen=="2001:db8::1" and .port==39182 and .localPort==$lp and .service=="xrayctl-obfs-ss2022-obfs" and .dualStack==null' "$META_FILE" >/dev/null
   unit_file="$SYSTEMD_UNIT_DIR/xrayctl-obfs-ss2022-obfs.service"
   [[ -f $unit_file ]]
-  grep -Fq "ExecStart=${OBFS_SERVER_BIN} -s 2001:db8::1 -p 39182 --obfs http -r 127.0.0.1:${local_port}" "$unit_file"
+  grep -Fq "ExecStart=${OBFS_SERVER_BIN} -s 2001:db8::1 -p 39182 --backend-port ${local_port}" "$unit_file"
 
   udp_unit_file="$SYSTEMD_UNIT_DIR/xrayctl-ss2022-udp.service"
   [[ -f $OBFS_UDP_CONFIG && -f $udp_unit_file ]]
@@ -225,22 +215,22 @@ assert_eq "$expected" "$(dispatch subscription | base64 --decode)" "all-inbound 
   next_port=39183
   next_public_host=192.0.2.10
   dispatch inbound modify ss2022-obfs >/dev/null
-  grep -Fq "ExecStart=${OBFS_SERVER_BIN} -s 192.0.2.10 -p 39183 --obfs http -r 127.0.0.1:${local_port}" "$unit_file"
+  grep -Fq "ExecStart=${OBFS_SERVER_BIN} -s 192.0.2.10 -p 39183 --backend-port ${local_port}" "$unit_file"
   jq -e '.inbounds[0] | .listen=="192.0.2.10" and .port==39183' "$OBFS_UDP_CONFIG" >/dev/null
 
   # The menu changes the public TCP/UDP bind while leaving the SS2022
   # backend on the original loopback address and port.
   ensure_system_context() { :; }
   (eval "$original_prompt_value"$'\n'"$original_choose"$'\n'"$original_prompt_inbound_ip"; modify_inbound_client_address ss2022-obfs) <<<$'2\n1' >/dev/null
-  grep -Fq "ExecStart=${OBFS_SERVER_BIN} -s 2001:db8::1 -p 39183 --obfs http -r 127.0.0.1:${local_port}" "$unit_file"
+  grep -Fq "ExecStart=${OBFS_SERVER_BIN} -s 2001:db8::1 -p 39183 --backend-port ${local_port}" "$unit_file"
   jq -e '.inbounds[0] | .listen=="2001:db8::1" and .port==39183' "$OBFS_UDP_CONFIG" >/dev/null
   jq -e --argjson port "$local_port" '.inbounds[0] | .listen=="127.0.0.1" and .port==$port' "$CONFIG_FILE" >/dev/null
   assert_eq 2001:db8::1 "$(traffic_inventory_json | jq -r '.["ss2022-obfs"].listen')" "traffic inventory must track the public IPv6 listener"
   (eval "$original_prompt_value"$'\n'"$original_choose"$'\n'"$original_prompt_inbound_ip"; modify_inbound_client_address ss2022-obfs) <<<$'1\n1' >/dev/null
-  grep -Fq "ExecStart=${OBFS_SERVER_BIN} -s 192.0.2.10 -p 39183 --obfs http -r 127.0.0.1:${local_port}" "$unit_file"
+  grep -Fq "ExecStart=${OBFS_SERVER_BIN} -s 192.0.2.10 -p 39183 --backend-port ${local_port}" "$unit_file"
   next_port=39184
   modify_inbound_port ss2022-obfs >/dev/null
-  grep -Fq "ExecStart=${OBFS_SERVER_BIN} -s 192.0.2.10 -p 39184 --obfs http -r 127.0.0.1:${local_port}" "$unit_file"
+  grep -Fq "ExecStart=${OBFS_SERVER_BIN} -s 192.0.2.10 -p 39184 --backend-port ${local_port}" "$unit_file"
   jq -e '.inbounds[0] | .listen=="192.0.2.10" and .port==39184' "$OBFS_UDP_CONFIG" >/dev/null
   jq -e --argjson port "$local_port" '.inbounds[0] | .listen=="127.0.0.1" and .port==$port' "$CONFIG_FILE" >/dev/null
   next_port=39183
@@ -260,15 +250,44 @@ assert_eq "$expected" "$(dispatch subscription | base64 --decode)" "all-inbound 
     rc_file="$OPENRC_INIT_DIR/xrayctl-obfs-ss2022-obfs2"
     rc_udp_file="$OPENRC_INIT_DIR/xrayctl-ss2022-udp"
     [[ -x $rc_file && -x $rc_udp_file ]]
-    grep -Fq 'command_args="-s 192.0.2.10 -p 39183 --obfs http -r 127.0.0.1:'"$local_port"'"' "$rc_file"
+    grep -Fq 'command_args="-s 192.0.2.10 -p 39183 --backend-port '"$local_port"'"' "$rc_file"
     grep -Fq "command_args=\"run -format json -config ${OBFS_UDP_CONFIG}\"" "$rc_udp_file"
     grep -Fq 'export GOGC=20' "$rc_udp_file"
     grep -Fq 'export GOMEMLIMIT=32MiB' "$rc_udp_file"
+    cp "$rc_file" "$TEST_ROOT/current-openrc"
+    sed 's/ --backend-port / --obfs http -r 127.0.0.1:/' "$TEST_ROOT/current-openrc" >"$rc_file"
+    dispatch obfs start >/dev/null
+    cmp "$TEST_ROOT/current-openrc" "$rc_file"
+    grep -Fxq 'rc-service xrayctl-obfs-ss2022-obfs2 restart' "$SYSTEMCTL_LOG"
     obfs_service_remove ss2022-obfs2
     [[ ! -e $rc_file ]]
   )
 
-  # Refusing simple-obfs uninstall while an obfs inbound is active.
+  # A service using the legacy package is migrated on start or explicit update.
+  legacy_bin="$TEST_ROOT/bin/obfs-server"
+  printf '#!/bin/sh\nexit 0\n' >"$legacy_bin"
+  chmod 755 "$legacy_bin"
+  meta_resource_register simpleObfsBin "$legacy_bin"
+  cp "$unit_file" "$TEST_ROOT/current-unit"
+  sed "s|^ExecStart=.*|ExecStart=$legacy_bin -s 192.0.2.10 -p 39183 --obfs http -r 127.0.0.1:$local_port|" \
+    "$TEST_ROOT/current-unit" >"$TEST_ROOT/legacy-unit"
+  cp "$TEST_ROOT/legacy-unit" "$unit_file"
+  rm -f "$OBFS_SERVER_BIN"
+  : >"$SYSTEMCTL_LOG"
+  dispatch obfs start >/dev/null
+  cmp "$TEST_ROOT/current-unit" "$unit_file"
+  grep -Fxq 'restart xrayctl-obfs-ss2022-obfs2' "$SYSTEMCTL_LOG"
+  if grep -Fxq 'enable xrayctl-obfs-ss2022-obfs2' "$SYSTEMCTL_LOG"; then
+    fail "migrating an existing unit changed its boot configuration"
+  fi
+  [[ -x $legacy_bin && -x $OBFS_SERVER_BIN ]]
+  assert_eq "$OBFS_SERVER_BIN" "$(jq -r '.managedResources.obfsServerBin' "$META_FILE")"
+  cmp "$REPO_ROOT/src/obfs_server.py" "$OBFS_SERVER_BIN"
+  cp "$TEST_ROOT/legacy-unit" "$unit_file"
+  dispatch obfs update >/dev/null
+  cmp "$TEST_ROOT/current-unit" "$unit_file"
+
+  # Refuse to uninstall while an inbound uses obfs.
   assert_failure dispatch obfs uninstall --yes
 
   # Disabling obfs via inbound transport reverts to direct TCP/UDP and deletes units + obfs-udp config.
@@ -288,31 +307,20 @@ assert_eq "$expected" "$(dispatch subscription | base64 --decode)" "all-inbound 
   [[ ! -e $unit_file && ! -e $udp_unit_file && ! -e $OBFS_UDP_CONFIG ]]
   assert_eq 0 "$(jq '.inbounds|length' "$CONFIG_FILE")" "obfs inbound delete failed"
 
-  # Owned simple-obfs binary uninstall after all obfs inbounds are removed.
-  meta_resource_register simpleObfsBin "$XRAYCTL_OBFS_SERVER_BIN"
-  dispatch obfs uninstall --yes >/dev/null
-  [[ ! -e $XRAYCTL_OBFS_SERVER_BIN ]]
-
-  # Install/update & package-managed uninstall via apt path.
+  # Uninstall only paths and legacy packages that xrayctl managed.
+  meta_resource_register simpleObfsPackage simple-obfs
   pkg_manager() { printf 'apt\n'; }
-  apt_get_guarded() {
-    case ${1-} in
-      install)
-        printf '#!/bin/sh\nexit 0\n' >"$XRAYCTL_OBFS_SERVER_BIN"
-        chmod 755 "$XRAYCTL_OBFS_SERVER_BIN"
-        ;;
-      remove)
-        rm -f "$XRAYCTL_OBFS_SERVER_BIN"
-        ;;
-    esac
-    return 0
-  }
-  dispatch obfs install >/dev/null
-  [[ -x $XRAYCTL_OBFS_SERVER_BIN ]]
-  assert_eq "simple-obfs" "$(jq -r '.managedResources.simpleObfsPackage' "$META_FILE")"
+  apt_get_guarded() { local IFS=' '; printf '%s\n' "$*" >>"$TEST_ROOT/apt.log"; }
   dispatch obfs uninstall --yes >/dev/null
-  [[ ! -e $XRAYCTL_OBFS_SERVER_BIN ]]
-  assert_eq "null" "$(jq -r '.managedResources.simpleObfsPackage' "$META_FILE")"
+  [[ ! -e $OBFS_SERVER_BIN && ! -e $legacy_bin ]]
+  grep -Fxq 'remove -y simple-obfs' "$TEST_ROOT/apt.log"
+  jq -e '.managedResources | has("obfsServerBin") or has("simpleObfsBin") or has("simpleObfsPackage") | not' "$META_FILE" >/dev/null
+
+  printf 'third-party file\n' >"$OBFS_SERVER_BIN"
+  assert_failure dispatch obfs install
+  grep -Fxq 'third-party file' "$OBFS_SERVER_BIN"
+  rm -f "$OBFS_SERVER_BIN"
+
 )
 
 # Regression test: SIGHUP during Xray restart must not abort obfs or UDP relay setup.
@@ -332,8 +340,6 @@ assert_eq "$expected" "$(dispatch subscription | base64 --decode)" "all-inbound 
   service_is_active() { return 0; }
   service_exists() { return 0; }
   restart_service() { kill -HUP "$BASHPID"; }
-  printf '#!/bin/sh\nexit 0\n' >"$XRAYCTL_OBFS_SERVER_BIN"
-  chmod 755 "$XRAYCTL_OBFS_SERVER_BIN"
   jq -n '{inbounds:[],outbounds:[{protocol:"freedom",tag:"direct"}],routing:{rules:[]}}' >"$CONFIG_FILE"
   printf '%s\n' '{"schema":4,"inbounds":{},"certificates":{},"managedResources":{},"migrations":{"legacyCertScanV1":true,"legacyCertbotSymlinkV1":true}}' >"$META_FILE"
 
@@ -359,3 +365,5 @@ assert_eq "$expected" "$(dispatch subscription | base64 --decode)" "all-inbound 
 )
 
 pass "SS2022 menu order, validated config, independent keys, user lifecycle, HTTP obfs + UDP relay, and share links"
+
+python3 "$REPO_ROOT/tests/integration/ss2022_interop.py" "$TEST_ROOT" "$REPO_ROOT"

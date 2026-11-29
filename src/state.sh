@@ -884,7 +884,7 @@ restore_backup() {
     rm -rf "$temp"
     die "恢复失败，已回滚配置、元数据、证书、流量记录和运行时规则。"
   fi
-  obfs_services_reconcile || warn "备份已恢复，但部分 obfs-server 服务同步失败，请检查 simple-obfs 状态。"
+  obfs_services_reconcile || warn "备份已恢复，但部分 obfs-server 服务同步失败，请检查 HTTP 混淆状态。"
   rm -rf "$temp"; info "备份已恢复。"
 
   # Warn if any Let's Encrypt certs lack Certbot lineage after restore

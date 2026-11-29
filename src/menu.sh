@@ -703,17 +703,17 @@ obfs_menu() {
     ui_page "HTTP 混淆 (simple-obfs)"
     show_obfs_status
     ui_menu_group "插件与服务操作"
-    ui_menu_item 1 "安装/更新 simple-obfs"
+    ui_menu_item 1 "安装/更新 HTTP 混淆组件"
     ui_menu_item 2 "重启混淆服务"
     ui_menu_item 3 "查看混淆日志"
-    ui_menu_item 4 "卸载 simple-obfs"
+    ui_menu_item 4 "卸载 HTTP 混淆组件"
     ui_menu_footer "返回"
     read -r -p "  请选择: " choice || { cancel_selection; return 0; }
     case $choice in
-      1) run_menu_action install_or_update_simple_obfs; pause;;
+      1) run_menu_action install_or_update_obfs_server; pause;;
       2) run_menu_action _obfs_sync_menu_action restart; pause;;
       3) run_menu_action show_obfs_logs 100; pause;;
-      4) run_menu_action uninstall_simple_obfs; pause;;
+      4) run_menu_action uninstall_obfs_server; pause;;
       0) return;; *) warn "无效选项。"; pause;;
     esac
   done
@@ -1004,7 +1004,7 @@ xrayctl - Xray Linux 管理脚本
   xrayctl cert renew <标识>          续期单个证书
   xrayctl cert cloudflare            管理 Cloudflare DNS 凭据
   xrayctl bbr                        启用/关闭 BBR（交互式）
-  xrayctl obfs [status|logs|install|uninstall] 管理 simple-obfs 混淆插件
+  xrayctl obfs [status|logs|install|uninstall] 管理 HTTP 混淆组件
   xrayctl version
 
 支持协议: VLESS、SS2022、SOCKS5、HTTP
@@ -1149,9 +1149,13 @@ dispatch() {
       case ${1:-status} in
         status) show_obfs_status;;
         logs) show_obfs_logs "${2:-100}" "${3-}";;
-        install|update) install_or_update_simple_obfs;;
-        uninstall|remove) uninstall_simple_obfs "$([[ ${2-} == --yes ]] && printf 1 || printf 0)";;
-        restart|start|stop) ensure_runtime_dependencies obfs-service; obfs_services_sync_action "$1"; info "obfs-server 服务操作完成：${1}";;
+        install|update) install_or_update_obfs_server;;
+        uninstall|remove) uninstall_obfs_server "$([[ ${2-} == --yes ]] && printf 1 || printf 0)";;
+        restart|start|stop)
+          ensure_runtime_dependencies obfs-service || return 1
+          obfs_services_sync_action "$1" || return 1
+          info "obfs-server 服务操作完成：${1}"
+          ;;
         *) die "未知 obfs 子命令：${1}";;
       esac
       ;;

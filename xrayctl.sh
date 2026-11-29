@@ -36,6 +36,8 @@ source "${XRAYCTL_SOURCE_DIR}/src/outbound.sh"
 # shellcheck source=src/service.sh
 source "${XRAYCTL_SOURCE_DIR}/src/service.sh"
 
+_obfs_write_server() { cat "${XRAYCTL_SOURCE_DIR}/src/obfs_server.py"; }
+
 # shellcheck source=src/uninstall.sh
 source "${XRAYCTL_SOURCE_DIR}/src/uninstall.sh"
 

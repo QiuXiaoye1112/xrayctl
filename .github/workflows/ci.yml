@@ -43,6 +43,22 @@ jobs:
           done
           printf 'XRAYCTL_REAL_XRAY_BIN=%s\n' "$RUNNER_TEMP/xray-${version#v}/xray" >>"$GITHUB_ENV"
           printf 'XRAYCTL_PINNED_XRAY_BIN=%s\n' "$RUNNER_TEMP/xray-26.3.27/xray" >>"$GITHUB_ENV"
+      - name: Download and verify Mihomo for SS2022 interoperability
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          version=v1.19.34
+          asset="mihomo-linux-amd64-v1-${version}.gz"
+          gh release download "$version" -R MetaCubeX/mihomo -p "$asset" -D "$RUNNER_TEMP"
+          digest=$(gh api "repos/MetaCubeX/mihomo/releases/tags/$version" |
+            jq -er --arg asset "$asset" '.assets[] | select(.name==$asset) | .digest | sub("^sha256:"; "")')
+          printf '%s  %s\n' "$digest" "$RUNNER_TEMP/$asset" | sha256sum -c -
+          gzip -dc "$RUNNER_TEMP/$asset" >"$RUNNER_TEMP/mihomo"
+          chmod 755 "$RUNNER_TEMP/mihomo"
+          "$RUNNER_TEMP/mihomo" -v
+          printf 'XRAYCTL_REAL_MIHOMO_BIN=%s\n' "$RUNNER_TEMP/mihomo" >>"$GITHUB_ENV"
       - name: Build, lint, and test
         env:
           REQUIRE_SHELLCHECK: "1"

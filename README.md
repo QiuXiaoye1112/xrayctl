@@ -10,7 +10,7 @@
 
 - 主菜单彻底删除受管理资源
 - VLESS、SS2022、SOCKS5、HTTP 入站
-- SS2022 入站使用 `2022-blake3-aes-256-gcm`，自动生成服务端密钥和独立用户密钥，入站至少保留一个用户。支持直接 `TCP/UDP` 或可选 `simple-obfs` HTTP 混淆（仅 TCP，需强制输入 `obfs-host`，自动创建并联动管理 `obfs-server` 服务，分享链接自动附带 SIP003 `?plugin=...` 参数）。
+- SS2022 入站使用 `2022-blake3-aes-256-gcm`，自动生成服务端密钥和独立用户密钥，入站至少保留一个用户。可选 HTTP 混淆兼容 Mihomo 的 simple-obfs 和 v2rayN 使用 Xray 内核时的 RAW HTTP。启用时需填写 `obfs-host`，TCP 经过混淆组件，UDP 经原端口直通。分享链接自动附带 SIP003 `?plugin=...` 参数。
 - 新建 SOCKS5/HTTP 入站必须设置用户名和密码；不创建无认证入站
 - RAW、XHTTP、WebSocket 传输
 - REALITY、TLS、无传输安全（仅建议可信私网）
@@ -156,11 +156,13 @@ xrayctl traffic user set TAG USER 100 15 18:30 # 用户每月 100 GB
 xrayctl traffic user remove TAG USER --yes # 取消用户额度
 xrayctl traffic user reset TAG USER --yes  # 清零用户流量和当前额度周期
 xrayctl cert issue example.com admin@example.com
-xrayctl obfs status              # 查看 simple-obfs 插件与实例状态
-xrayctl obfs logs 100            # 查看 obfs-server 服务日志
-xrayctl obfs install             # 安装/更新 simple-obfs
-xrayctl obfs uninstall --yes     # 卸载 xrayctl 托管的 simple-obfs
+xrayctl obfs status              # 查看 HTTP 混淆组件与实例状态
+xrayctl obfs logs 100            # 查看混淆服务日志
+xrayctl obfs install             # 安装或更新 HTTP 混淆组件
+xrayctl obfs uninstall --yes     # 卸载 xrayctl 托管的 HTTP 混淆组件
 ```
+
+已有 HTTP 混淆入站的服务器更新 xrayctl 后，执行 `sudo xrayctl obfs update`，即可安装兼容组件并切换现有混淆服务。该命令会重启混淆服务，继续使用原有分享链接。组件需要系统 Python 3，缺少时会通过系统包管理器安装。
 
 非交互执行凭据轮换和用户路由恢复时必须显式添加 `--yes`，否则命令报错并返回非零状态。入站默认出站和用户默认出站的设置命令支持出站标签，也支持已配置本机出站的完整 IPv4/IPv6 地址；同一 IP 对应多个出站时需使用明确的标签。非交互执行 `xrayctl bbr` 只显示状态，不修改内核或持久化配置。
 
