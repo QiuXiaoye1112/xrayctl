@@ -58,6 +58,45 @@ certificate_transaction_rollback "$snapshot" "$XRAYCTL_CERT_DIR/example.com.crt"
 [[ ! -e $XRAYCTL_CERT_DIR/example.com.key ]]
 [[ ! -e $XRAYCTL_META_FILE ]]
 
+(
+  QUICK_COMMAND=$(type -P true)
+  SYSTEMD_UNIT_DIR="$TEST_ROOT/systemd"
+  mkdir -p "$SYSTEMD_UNIT_DIR"
+  platform_init_system() { printf systemd; }
+  meta_resource_register() { :; }
+  systemctl() { [[ $1 != daemon-reload ]]; }
+  if setup_certbot_renewal_timer; then exit 1; fi
+  systemctl() { [[ $1 != enable ]]; }
+  if setup_certbot_renewal_timer; then exit 1; fi
+  systemctl() { :; }
+  setup_certbot_renewal_timer
+)
+
+(
+  CLOUDFLARE_INI="$TEST_ROOT/letsencrypt/cloudflare.ini"
+  choose() { [[ $* == *'Cloudflare DNS 自动验证'* ]] && printf -v "$1" '%s' 1; }
+  ensure_certbot_environment() { :; }
+  meta_resource_register() { :; }
+  issue_domain_cloudflare() { load_cloudflare_credentials && touch "$TEST_ROOT/cloudflare-attempt"; return 1; }
+  if issue_certificate example.com owner@example.com <<'INPUT'
+owner@example.com
+fixture-key
+INPUT
+  then exit 1; fi
+  [[ -e $TEST_ROOT/cloudflare-attempt && $(stat -c %a "$CLOUDFLARE_INI") == 600 ]]
+)
+
+(
+  certificate_server_names() { printf '%s\n' '*.example.com'; }
+  chosen_sni=''
+  prompt_certificate_server_name chosen_sni ignored.crt <<'INPUT'
+wrong.test
+deep.node.example.com
+node.EXAMPLE.com
+INPUT
+  [[ $chosen_sni == node.EXAMPLE.com ]]
+)
+
 printf 'ok - certificate transactions restore certificate pairs and metadata\n'
 
 # Empty metadata must yield one numeric zero for the TLS/menu arithmetic.

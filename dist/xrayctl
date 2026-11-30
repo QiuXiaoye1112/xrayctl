@@ -6,7 +6,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 readonly XRAYCTL_VERSION="1.4.0"
-readonly XRAYCTL_BUILD_COMMIT="e616f30c68fa"
+readonly XRAYCTL_BUILD_COMMIT="1160e09035d4"
 readonly XRAY_CORE_PINNED_VERSION="26.6.27"
 readonly OFFICIAL_INSTALLER_URL="https://github.com/XTLS/Xray-install/raw/main/install-release.sh"
 readonly XRAY_RELEASE_API="https://api.github.com/repos/XTLS/Xray-core/releases/latest"
@@ -2046,7 +2046,7 @@ certificate_server_names() {
 }
 
 prompt_certificate_server_name() {
-  local __var=$1 cert=$2 answer selected default_name name
+  local __var=$1 cert=$2 answer selected name suffix hostname
   local names=()
   while IFS= read -r name; do [[ -n $name ]] && names+=("$name"); done < <(certificate_server_names "$cert")
   if ((${#names[@]} == 0)); then
@@ -2058,8 +2058,13 @@ prompt_certificate_server_name() {
     selected=${names[$((answer-1))]}
   fi
   if [[ $selected == \*.* ]]; then
-    default_name="www.${selected#*.}"
-    prompt_validated_value selected "TLS serverName/SNI" "$default_name" validate_domain "通配符证书需要填写具体子域名。" || return 1
+    suffix=${selected#*.}
+    while true; do
+      prompt_value selected "TLS serverName/SNI" "www.${suffix}" || return 1
+      hostname=${selected,,}
+      if validate_domain "$hostname" && [[ ${hostname#*.} == "${suffix,,}" ]]; then break; fi
+      warn "请输入证书覆盖的一级子域名（*.${suffix}）。"
+    done
   fi
   printf -v "$__var" '%s' "$selected"
 }
@@ -2093,6 +2098,50 @@ prompt_certificate_files() {
   done
 }
 
+certbot_supports_ip() {
+  [[ -x $CERTBOT_BIN ]] && "$CERTBOT_BIN" --help all 2>/dev/null | grep -F -- '--ip-address' >/dev/null
+}
+
+certbot_distribution_version() {
+  "$CERTBOT_VENV/bin/python" -c \
+    'import importlib.metadata as m, sys; print(m.version(sys.argv[1]))' "$1" 2>/dev/null
+}
+
+certbot_pip_install() {
+  run_bounded "${XRAYCTL_CERT_PIP_TIMEOUT:-120}" "$CERTBOT_VENV/bin/pip" install \
+    --disable-pip-version-check --timeout 15 --retries 2 "$@"
+}
+
+ensure_certbot_plugin() {
+  local distribution=$1 module=${1//-/_} version installed peer peer_version
+  local -a repair_specs=() flags=()
+  version=$(certbot_distribution_version certbot) || { warn "无法读取 Certbot 版本。"; return 1; }
+  installed=$(certbot_distribution_version "$distribution" || true)
+  if [[ $installed == "$version" ]] &&
+    "$CERTBOT_VENV/bin/python" -c "import $module" >/dev/null 2>&1 &&
+    "$CERTBOT_VENV/bin/pip" check >/dev/null 2>&1; then
+    return 0
+  fi
+  repair_specs+=("${distribution}==${version}")
+  for peer in certbot-nginx certbot-dns-cloudflare; do
+    [[ $peer != "$distribution" ]] || continue
+    peer_version=$(certbot_distribution_version "$peer" || true)
+    if [[ -n $peer_version && $peer_version != "$version" ]]; then
+      repair_specs+=("${peer}==${version}")
+    fi
+  done
+  [[ $installed != "$version" ]] || flags+=(--force-reinstall)
+  info "正在安装/修复 Certbot 插件：${distribution}。"
+  certbot_pip_install "${flags[@]}" "certbot==${version}" "${repair_specs[@]}" || return 1
+  if [[ $(certbot_distribution_version "$distribution") == "$version" ]] &&
+    "$CERTBOT_VENV/bin/python" -c "import $module" >/dev/null 2>&1 &&
+    "$CERTBOT_VENV/bin/pip" check >/dev/null 2>&1; then
+    return 0
+  fi
+  warn "Certbot 插件 ${distribution} 或其依赖不可用。"
+  return 1
+}
+
 ensure_certbot_environment() {
   # Idempotent: clean up legacy symlink if it points to our venv
   if [[ -L /usr/local/bin/certbot ]]; then
@@ -2102,62 +2151,55 @@ ensure_certbot_environment() {
   fi
 
   local manager pip_timeout=${XRAYCTL_CERT_PIP_TIMEOUT:-120} apt_timeout=${XRAYCTL_CERT_APT_TIMEOUT:-60}
-  local need_install=0
+  local bootstrap
 
-  if [[ ! -x $CERTBOT_BIN ]]; then need_install=1
-  elif ! "$CERTBOT_BIN" --help all 2>/dev/null | grep -F -- '--ip-address' >/dev/null; then need_install=1
-  elif ! "$CERTBOT_VENV/bin/python" -c 'import certbot_dns_cloudflare' >/dev/null 2>&1; then need_install=1
-  elif ! "$CERTBOT_VENV/bin/python" -c 'import certbot_nginx' >/dev/null 2>&1; then need_install=1
-  fi
-
-  if ((need_install == 1)); then
-    manager=$(pkg_manager) || die "无法准备 Certbot 环境（未知的包管理器）。"
-    info "正在准备独立的 Certbot 环境。"
-
-  case $manager in
-    apt)
-      DEBIAN_FRONTEND=noninteractive XRAYCTL_APT_TIMEOUT="$apt_timeout" \
-        apt_get_guarded install -y --no-install-recommends python3 python3-venv \
-        || die "Python venv 安装失败或超时。" ;;
-    dnf) run_bounded "$apt_timeout" dnf install -y python3 python3-pip || die "Python 环境安装失败或超时。" ;;
-    yum) run_bounded "$apt_timeout" yum install -y python3 python3-pip || die "Python 环境安装失败或超时。" ;;
-    apk) install_packages python3 py3-pip py3-virtualenv || die "Python 环境安装失败或超时。" ;;
-    pacman) run_bounded "$apt_timeout" pacman -Sy --noconfirm python python-pip || die "Python 环境安装失败或超时。" ;;
-    zypper) run_bounded "$apt_timeout" zypper --non-interactive install python3 python3-pip || die "Python 环境安装失败或超时。" ;;
-  esac
-
-  install -d -m 755 "$(dirname "$CERTBOT_VENV")"
   if [[ ! -x $CERTBOT_VENV/bin/python ]]; then
-    python3 -m venv "$CERTBOT_VENV" || {
-      python3 -m venv --without-pip "$CERTBOT_VENV" || die "无法创建 Certbot Python 环境。"
-      local bootstrap
-      bootstrap=$(temp_file)
-      if ! curl --fail --location --proto '=https' --tlsv1.2 --retry 2 \
-        --connect-timeout 15 --max-time 60 https://bootstrap.pypa.io/get-pip.py -o "$bootstrap"; then
-        rm -f "$bootstrap"; die "下载 pip 引导脚本失败。"
-      fi
-      if ! run_bounded "$pip_timeout" "$CERTBOT_VENV/bin/python" "$bootstrap" --disable-pip-version-check; then
-        rm -f "$bootstrap"; die "pip 引导安装失败。"
-      fi
+    info "正在准备独立的 Certbot 环境。"
+    install -d -m 755 "$(dirname "$CERTBOT_VENV")" || return 1
+    if ! run_bounded "$pip_timeout" python3 -m venv "$CERTBOT_VENV" 2>/dev/null &&
+      ! run_bounded "$pip_timeout" python3 -m venv --without-pip "$CERTBOT_VENV" 2>/dev/null; then
+      manager=$(pkg_manager) || { warn "无法准备 Certbot 环境（未知的包管理器）。"; return 1; }
+      case $manager in
+        apt)
+          DEBIAN_FRONTEND=noninteractive XRAYCTL_APT_TIMEOUT="$apt_timeout" \
+            apt_get_guarded install -y --no-install-recommends python3 python3-venv \
+            || { warn "Python venv 安装失败或超时。"; return 1; } ;;
+        dnf) run_bounded "$apt_timeout" dnf install -y python3 python3-pip || return 1 ;;
+        yum) run_bounded "$apt_timeout" yum install -y python3 python3-pip || return 1 ;;
+        apk) install_packages python3 py3-pip py3-virtualenv || return 1 ;;
+        pacman) run_bounded "$apt_timeout" pacman -Sy --noconfirm python python-pip || return 1 ;;
+        zypper) run_bounded "$apt_timeout" zypper --non-interactive install python3 python3-pip || return 1 ;;
+      esac
+      run_bounded "$pip_timeout" python3 -m venv "$CERTBOT_VENV" ||
+        run_bounded "$pip_timeout" python3 -m venv --without-pip "$CERTBOT_VENV" ||
+        { warn "无法创建 Certbot Python 环境。"; return 1; }
+    fi
+  fi
+  if [[ ! -x $CERTBOT_VENV/bin/pip ]]; then
+    run_bounded "$pip_timeout" "$CERTBOT_VENV/bin/python" -m ensurepip --upgrade >/dev/null 2>&1 || true
+  fi
+  if [[ ! -x $CERTBOT_VENV/bin/pip ]]; then
+    bootstrap=$(temp_file) || return 1
+    if ! curl --fail --location --proto '=https' --tlsv1.2 --retry 2 \
+      --connect-timeout 15 --max-time 60 https://bootstrap.pypa.io/get-pip.py -o "$bootstrap" ||
+      ! run_bounded "$pip_timeout" "$CERTBOT_VENV/bin/python" "$bootstrap" --disable-pip-version-check; then
       rm -f "$bootstrap"
-    }
+      warn "pip 引导安装失败。"
+      return 1
+    fi
+    rm -f "$bootstrap"
   fi
 
-  info "正在安装 Certbot 及插件。"
-  run_bounded "$pip_timeout" "$CERTBOT_VENV/bin/pip" install --disable-pip-version-check \
-    --timeout 15 --retries 2 --upgrade 'certbot>=5.4' certbot-dns-cloudflare certbot-nginx \
-    || die "Certbot / 插件安装失败。"
+  if ! certbot_supports_ip; then
+    info "正在安装 Certbot。"
+    certbot_pip_install --upgrade 'certbot>=5.4' || { warn "Certbot 安装失败。"; return 1; }
+    certbot_supports_ip || { warn "当前安装的 Certbot 不支持 IP 证书。"; return 1; }
+  fi
 
-  "$CERTBOT_BIN" --help all 2>/dev/null | grep -F -- '--ip-address' >/dev/null \
-    || die "当前安装的 Certbot 不支持 IP 证书。"
-  "$CERTBOT_VENV/bin/python" -c 'import certbot_dns_cloudflare' >/dev/null 2>&1 \
-    || warn "certbot-dns-cloudflare 插件安装可能失败，Cloudflare DNS 验证不可用。"
-  fi  # end of need_install == 1 block
-
-  mkdir -p "$CERTBOT_CONFIG_DIR" "$CERTBOT_WORK_DIR" "$CERTBOT_LOGS_DIR"
-  meta_resource_register "certbotVenv" "$CERTBOT_VENV"
-  meta_resource_register "certbotConfigDir" "$CERTBOT_CONFIG_DIR"
-  meta_resource_register "certbotWorkDir" "$CERTBOT_WORK_DIR"
+  mkdir -p "$CERTBOT_CONFIG_DIR" "$CERTBOT_WORK_DIR" "$CERTBOT_LOGS_DIR" || return 1
+  meta_resource_register "certbotVenv" "$CERTBOT_VENV" || return 1
+  meta_resource_register "certbotConfigDir" "$CERTBOT_CONFIG_DIR" || return 1
+  meta_resource_register "certbotWorkDir" "$CERTBOT_WORK_DIR" || return 1
   meta_resource_register "certbotLogsDir" "$CERTBOT_LOGS_DIR"
 }
 
@@ -2274,17 +2316,17 @@ certbot_issue_cmd() {
 
 setup_certbot_renewal_timer() {
   local quick_command="${QUICK_COMMAND:-/usr/local/sbin/xrayctl}"
-  [[ -x $quick_command ]] || install_quick_command
+  [[ -x $quick_command ]] || install_quick_command || return 1
   if [[ $(platform_init_system) == openrc ]]; then
-    install -d -m 755 "$(dirname "$CERT_RENEW_HOOK")"
-    cat >"$CERT_RENEW_HOOK" <<EOF
+    install -d -m 755 "$(dirname "$CERT_RENEW_HOOK")" || return 1
+    cat >"$CERT_RENEW_HOOK" <<EOF || return 1
 #!/bin/sh
 ${quick_command} cert renew-auto >/dev/null 2>&1
 EOF
-    chmod 755 "$CERT_RENEW_HOOK"
+    chmod 755 "$CERT_RENEW_HOOK" || return 1
     meta_resource_register "renewHook" "$CERT_RENEW_HOOK"
   else
-    cat >/etc/systemd/system/xrayctl-certbot-renew.service <<EOF
+    cat >"${SYSTEMD_UNIT_DIR}/xrayctl-certbot-renew.service" <<EOF || return 1
 [Unit]
 Description=Renew certificates managed by xrayctl
 
@@ -2292,7 +2334,7 @@ Description=Renew certificates managed by xrayctl
 Type=oneshot
 ExecStart=${quick_command} cert renew-auto
 EOF
-  cat >/etc/systemd/system/xrayctl-certbot-renew.timer <<'EOF'
+    cat >"${SYSTEMD_UNIT_DIR}/xrayctl-certbot-renew.timer" <<'EOF' || return 1
 [Unit]
 Description=Renew certificates managed by xrayctl
 
@@ -2304,10 +2346,10 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
-    systemctl daemon-reload
+    systemctl daemon-reload || return 1
+    meta_resource_register "renewTimer" "xrayctl-certbot-renew.timer" || return 1
+    meta_resource_register "renewService" "xrayctl-certbot-renew.service" || return 1
     systemctl enable --now xrayctl-certbot-renew.timer >/dev/null
-    meta_resource_register "renewTimer" "xrayctl-certbot-renew.timer"
-    meta_resource_register "renewService" "xrayctl-certbot-renew.service"
   fi
 }
 
@@ -2507,7 +2549,8 @@ update_tls_inbound_certificate() {
 
 load_cloudflare_credentials() {
   [[ -f $CLOUDFLARE_INI && -r $CLOUDFLARE_INI ]] || return 1
-  grep -q 'dns_cloudflare_api_key' "$CLOUDFLARE_INI" 2>/dev/null
+  grep -Eq '^[[:space:]]*dns_cloudflare_email[[:space:]]*=[[:space:]]*[^[:space:]]' "$CLOUDFLARE_INI" &&
+    grep -Eq '^[[:space:]]*dns_cloudflare_api_key[[:space:]]*=[[:space:]]*[^[:space:]]' "$CLOUDFLARE_INI"
 }
 
 cloudflare_dependent_certificates() {
@@ -2528,7 +2571,7 @@ cf_credentials_summary() {
 }
 
 save_cloudflare_credentials() {
-  local email="" api_key=""
+  local email="" api_key="" candidate
   while [[ -z $email ]]; do
     prompt_value email "Cloudflare 邮箱" || return 1
     if [[ $email == *@*.* && $email != *" "* ]]; then break; fi
@@ -2540,11 +2583,16 @@ save_cloudflare_credentials() {
     [[ -n $api_key ]] && break
     warn "API Key 不能为空。"
   done
-  mkdir -p "$(dirname "$CLOUDFLARE_INI")"
-  printf '%s\n' "dns_cloudflare_email = ${email}" "dns_cloudflare_api_key = ${api_key}" >"$CLOUDFLARE_INI"
-  chmod 600 "$CLOUDFLARE_INI"
+  mkdir -p "$(dirname "$CLOUDFLARE_INI")" || return 1
+  candidate=$(mktemp "${CLOUDFLARE_INI}.XXXXXX") || return 1
+  if ! printf '%s\n' "dns_cloudflare_email = ${email}" "dns_cloudflare_api_key = ${api_key}" >"$candidate" ||
+    ! chmod 600 "$candidate" || [[ -d $CLOUDFLARE_INI ]] || ! mv -f -- "$candidate" "$CLOUDFLARE_INI"; then
+    rm -f -- "$candidate"
+    warn "无法保存 Cloudflare 凭据。"
+    return 1
+  fi
+  meta_resource_register "cloudflareCredentials" "$CLOUDFLARE_INI" || return 1
   info "Cloudflare 凭据已保存至 ${CLOUDFLARE_INI}"
-  meta_resource_register "cloudflareCredentials" "$CLOUDFLARE_INI"
 }
 
 cloudflare_credentials_menu() {
@@ -2593,6 +2641,7 @@ cloudflare_credentials_menu() {
 
 issue_domain_cloudflare() {
   local domain=$1 email=$2 force=${3:-0}
+  ensure_certbot_plugin certbot-dns-cloudflare || return 1
   local certbot_args=(certonly --dns-cloudflare --dns-cloudflare-credentials "$CLOUDFLARE_INI" \
     --non-interactive --agree-tos --cert-name "$domain" -m "$email" -d "$domain")
   [[ $force == 1 ]] && certbot_args+=(--force-renewal)
@@ -2625,6 +2674,7 @@ issue_domain_http() {
       fi
       ;;
     nginx)
+      ensure_certbot_plugin certbot-nginx || return 1
       certbot_args=(certonly --nginx --non-interactive --agree-tos \
         --cert-name "$domain" -m "$email" -d "$domain")
       [[ $force == 1 ]] && certbot_args+=(--force-renewal)
@@ -2684,7 +2734,6 @@ issue_ip_certificate() {
 
 issue_certificate() {
   ensure_runtime_dependencies cert-issue
-  ensure_certbot_environment
   local domain=${1-} email=${2-} force=0 mode=domain verify_method="" identifier="" cert_name=""
   local was_active=0 rc=0
 
@@ -2709,23 +2758,12 @@ issue_certificate() {
   # Choose verification method for domains
   if [[ $mode == domain ]]; then
     ui_wizard_step 2 3 "选择所有权验证方式"
-    local cf_label="Cloudflare DNS 自动验证"
-    local dns_label="DNS 手动验证（无法自动续期）"
-    local http_label="HTTP 自动验证"
-    if load_cloudflare_credentials; then
-      choose verify_method "选择验证方式" "$cf_label" "$http_label" "$dns_label" || return 1
-    else
-      choose verify_method "选择验证方式" "$http_label" "$dns_label" || return 1
-      if [[ $verify_method == 1 ]]; then verify_method=http; else verify_method=dns-manual; fi
-      # Adjust for CF case
-      if load_cloudflare_credentials; then true; fi
-    fi
-    # Remap after choose with CF
-    if load_cloudflare_credentials; then
-      case $verify_method in
-        1) verify_method=dns-cloudflare;; 2) verify_method=http;; 3) verify_method=dns-manual;;
-      esac
-    fi
+    choose verify_method "选择验证方式" "Cloudflare DNS 自动验证" "HTTP 自动验证" "DNS 手动验证（无法自动续期）" || return 1
+    case $verify_method in
+      1) verify_method=dns-cloudflare;;
+      2) verify_method=http;;
+      3) verify_method=dns-manual;;
+    esac
   fi
 
   if [[ -z $email ]]; then
@@ -2752,6 +2790,11 @@ issue_certificate() {
   fi
 
   # Issue
+  if [[ $verify_method == dns-cloudflare ]] && ! load_cloudflare_credentials; then
+    info "首次使用 Cloudflare DNS 自动验证，请配置 Cloudflare 邮箱和 Global API Key。"
+    save_cloudflare_credentials || return 1
+  fi
+  ensure_certbot_environment || return 1
   local validation="" auto_renew="true"
   case $mode:$verify_method in
     domain:dns-cloudflare)
@@ -2793,7 +2836,7 @@ issue_certificate() {
     warn "证书 metadata 写入失败，证书文件已回滚。"
     return 1
   fi
-  if ! setup_certbot_renewal_timer; then
+  if [[ $auto_renew == true ]] && ! setup_certbot_renewal_timer; then
     certificate_transaction_rollback "$transaction" "$cert_target" "$key_target" || true
     warn "证书续期任务设置失败，证书文件和 metadata 已回滚。"
     return 1
@@ -2937,6 +2980,10 @@ renew_one_certificate() {
         [[ -n $__result_var ]] && printf -v "$__result_var" '%s' "blocked"
         return 0
       fi
+      ensure_certbot_environment && ensure_certbot_plugin certbot-dns-cloudflare || return 1
+      ;;
+    http-nginx|nginx)
+      ensure_certbot_environment && ensure_certbot_plugin certbot-nginx || return 1
       ;;
     http-standalone)
       owner=$(detect_port80_owner)

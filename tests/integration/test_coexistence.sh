@@ -97,8 +97,7 @@ if CERTBOT_STUB_FAIL=1 certbot_cmd certonly --cert-name failed >/dev/null 2>&1; 
   CERTBOT_BIN="$CERTBOT_VENV/bin/certbot"
   CERTBOT_WORK_DIR="$TEST_ROOT/probe-work"
   CERTBOT_LOGS_DIR="$TEST_ROOT/probe-logs"
-  pkg_manager() { printf 'apt\n'; }
-  apt_get_guarded() { :; }
+  pkg_manager() { fail 'working Python environment fell back to a package manager'; }
   meta_resource_register() { :; }
   mkdir -p "$CERTBOT_VENV/bin"
   cat >"$CERTBOT_BIN" <<'SH'
@@ -108,22 +107,47 @@ awk 'BEGIN { for (i=0; i<12000; i++) print "another Certbot help option" }'
 SH
   cat >"$CERTBOT_VENV/bin/python" <<'SH'
 #!/usr/bin/env bash
-[[ $1 == -c && -f ${0%/*}/plugins-installed ]]
+case ${3-} in
+  certbot) printf '5.10.0\n';;
+  certbot-dns-cloudflare|certbot-nginx) cat "${0%/*}/$3.version";;
+  *)
+    case $2 in
+      'import certbot_dns_cloudflare') [[ -f ${0%/*}/certbot-dns-cloudflare.version ]];;
+      'import certbot_nginx') [[ -f ${0%/*}/certbot-nginx.version ]];;
+      *) exit 1;;
+    esac
+    ;;
+esac
 SH
   cat >"$CERTBOT_VENV/bin/pip" <<'SH'
 #!/usr/bin/env bash
 case $1 in
-  install) touch "${0%/*}/plugins-installed" ;;
-  list) printf 'certbot-dns-cloudflare 5.10.0\n'; exit 120 ;;
+  install)
+    printf '%s\n' "$@" >>"${0%/*}/pip.log"
+    for spec in "$@"; do
+      case $spec in
+        certbot-dns-cloudflare==*|certbot-nginx==*)
+          printf '%s\n' "${spec#*==}" >"${0%/*}/${spec%%==*}.version"
+          ;;
+      esac
+    done
+    ;;
+  check) : ;;
   *) exit 1 ;;
 esac
 SH
   chmod +x "$CERTBOT_BIN" "$CERTBOT_VENV/bin/"{python,pip}
   output=$(ensure_certbot_environment 2>&1) || fail "Certbot setup rejected a valid environment: $output"
-  [[ -f $CERTBOT_VENV/bin/plugins-installed ]] || fail 'Certbot plugin installation was skipped'
-  [[ $output != *'Cloudflare DNS 验证不可用'* ]] || fail 'working Cloudflare plugin emitted an installation warning'
-  output=$(ensure_certbot_environment 2>&1) || fail "Certbot recheck failed: $output"
-  [[ $output != *'正在安装 Certbot'* ]] || fail 'working Certbot environment was reinstalled'
+  [[ ! -e $CERTBOT_VENV/bin/pip.log ]] || fail 'core setup unnecessarily installed plugins'
+  ensure_certbot_plugin certbot-dns-cloudflare || fail 'Cloudflare plugin installation was skipped'
+  grep -Fxq 'certbot-dns-cloudflare==5.10.0' "$CERTBOT_VENV/bin/pip.log"
+  pip_log=$(<"$CERTBOT_VENV/bin/pip.log")
+  ensure_certbot_plugin certbot-dns-cloudflare || fail 'working Cloudflare plugin was rejected'
+  [[ $(<"$CERTBOT_VENV/bin/pip.log") == "$pip_log" ]] || fail 'working Cloudflare plugin was reinstalled'
+  printf '5.9.0\n' >"$CERTBOT_VENV/bin/certbot-dns-cloudflare.version"
+  ensure_certbot_plugin certbot-nginx || fail 'nginx plugin repair failed'
+  grep -Fxq 'certbot-nginx==5.10.0' "$CERTBOT_VENV/bin/pip.log"
+  [[ $(<"$CERTBOT_VENV/bin/certbot-dns-cloudflare.version") == 5.10.0 ]] || fail 'incompatible installed peer plugin was not repaired'
 )
 
 # Multiple Certbot accounts must be resolved deterministically. Existing lineage
