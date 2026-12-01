@@ -6,7 +6,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 readonly XRAYCTL_VERSION="1.4.0"
-readonly XRAYCTL_BUILD_COMMIT="1160e09035d4"
+readonly XRAYCTL_BUILD_COMMIT="f6611290e647"
 readonly XRAY_CORE_PINNED_VERSION="26.6.27"
 readonly OFFICIAL_INSTALLER_URL="https://github.com/XTLS/Xray-install/raw/main/install-release.sh"
 readonly XRAY_RELEASE_API="https://api.github.com/repos/XTLS/Xray-core/releases/latest"
@@ -2107,6 +2107,14 @@ certbot_distribution_version() {
     'import importlib.metadata as m, sys; print(m.version(sys.argv[1]))' "$1" 2>/dev/null
 }
 
+certbot_version_supported() {
+  local version major minor
+  version=$(certbot_distribution_version certbot) || return 1
+  IFS=. read -r major minor _ <<<"$version"
+  [[ $major =~ ^[0-9]+$ && $minor =~ ^[0-9]+$ ]] || return 1
+  ((major > 5 || (major == 5 && minor >= 4))) && certbot_supports_ip
+}
+
 certbot_pip_install() {
   run_bounded "${XRAYCTL_CERT_PIP_TIMEOUT:-120}" "$CERTBOT_VENV/bin/pip" install \
     --disable-pip-version-check --timeout 15 --retries 2 "$@"
@@ -2190,10 +2198,10 @@ ensure_certbot_environment() {
     rm -f "$bootstrap"
   fi
 
-  if ! certbot_supports_ip; then
+  if ! certbot_version_supported; then
     info "正在安装 Certbot。"
     certbot_pip_install --upgrade 'certbot>=5.4' || { warn "Certbot 安装失败。"; return 1; }
-    certbot_supports_ip || { warn "当前安装的 Certbot 不支持 IP 证书。"; return 1; }
+    certbot_version_supported || { warn "需要支持 IP Webroot 验证的 Certbot 5.4 或更新版本。"; return 1; }
   fi
 
   mkdir -p "$CERTBOT_CONFIG_DIR" "$CERTBOT_WORK_DIR" "$CERTBOT_LOGS_DIR" || return 1
@@ -2680,16 +2688,24 @@ issue_domain_http() {
       [[ $force == 1 ]] && certbot_args+=(--force-renewal)
       certbot_issue_cmd "$domain" "${certbot_args[@]}"
       ;;
-    apache)
-      warn "80 端口被 Apache 占用，暂不支持 certbot --apache 自动验证。"
-      warn "建议使用 Cloudflare DNS 自动验证（无需占用端口）。"
-      return 1
-      ;;
     *)
-      warn "80 端口被其他程序占用，无法使用 HTTP 验证。请选择 Cloudflare DNS 自动验证。"
+      warn "HTTP 自动验证无法使用 80 端口，请选择 HTTP Webroot 或 DNS 验证。"
       return 1
       ;;
   esac
+}
+
+issue_http_webroot() {
+  local subject=$1 cert_name=$2 email=$3 force=$4 webroot=$5 mode=$6
+  local certbot_args=(certonly --webroot --webroot-path "$webroot" --non-interactive --agree-tos \
+    --preferred-challenges http --cert-name "$cert_name" -m "$email")
+  if [[ $mode == ip ]]; then
+    certbot_args+=(--preferred-profile shortlived --ip-address "$subject")
+  else
+    certbot_args+=(-d "$subject")
+  fi
+  [[ $force == 0 ]] || certbot_args+=(--force-renewal)
+  certbot_issue_cmd "$cert_name" "${certbot_args[@]}"
 }
 
 issue_domain_manual_dns() {
@@ -2724,7 +2740,7 @@ issue_ip_certificate() {
         platform_service_start; CERT_STOPPED_SERVICE=0
       fi
       ;;
-    *) warn "80 端口被占用，IP 证书只能使用 HTTP 验证。"; return 1;;
+    *) warn "HTTP Standalone 无法使用 80 端口。若现有 HTTP 服务可提供验证文件，请选择 HTTP Webroot。"; return 1;;
   esac
 }
 
@@ -2734,8 +2750,8 @@ issue_ip_certificate() {
 
 issue_certificate() {
   ensure_runtime_dependencies cert-issue
-  local domain=${1-} email=${2-} force=0 mode=domain verify_method="" identifier="" cert_name=""
-  local was_active=0 rc=0
+  local domain=${1-} email=${2-} force=0 mode=domain verify_method="" webroot="" identifier="" cert_name=""
+  local rc=0
 
   if [[ -z $domain ]]; then
     ui_wizard_step 1 3 "指定证书域名或公网 IP"
@@ -2755,23 +2771,43 @@ issue_certificate() {
     cert_name="$domain"
   fi
 
-  # Choose verification method for domains
+  ui_wizard_step 2 3 "选择所有权验证方式"
   if [[ $mode == domain ]]; then
-    ui_wizard_step 2 3 "选择所有权验证方式"
-    choose verify_method "选择验证方式" "Cloudflare DNS 自动验证" "HTTP 自动验证" "DNS 手动验证（无法自动续期）" || return 1
+    choose verify_method "选择验证方式" \
+      "Cloudflare DNS 自动验证" \
+      "HTTP 自动验证（Standalone / nginx）" \
+      "DNS 手动验证（无法自动续期）" \
+      "HTTP Webroot（使用现有网站，自动续期）" || return 1
     case $verify_method in
       1) verify_method=dns-cloudflare;;
       2) verify_method=http;;
       3) verify_method=dns-manual;;
+      4) verify_method=http-webroot;;
     esac
+  else
+    info "公网 IP 证书使用 HTTP 验证，需要开放 TCP 80 端口。"
+    if ! choose verify_method "选择验证方式" \
+      "HTTP Standalone（需要 Certbot 监听 80 端口）" \
+      "HTTP Webroot（使用现有网站，自动续期）"; then
+      # Keep the existing CLI behavior when invoked with an IP, email, and closed stdin.
+      [[ ! -t 0 && -n ${1-} && -n ${2-} ]] || return 1
+      XRAYCTL_INPUT_CANCELLED=0
+      verify_method=1
+    fi
+    if [[ $verify_method == 2 ]]; then verify_method=http-webroot; else verify_method=http; fi
+  fi
+
+  if [[ $verify_method == http-webroot ]]; then
+    info "现有 HTTP 服务需通过公网 80 端口为 ${domain} 提供 /.well-known/acme-challenge/ 下的文件。"
+    while true; do
+      prompt_value webroot "网站根目录（绝对路径）" || return 1
+      [[ $webroot == /* && -d $webroot ]] && break
+      warn "请输入已存在的网站根目录的绝对路径。"
+    done
   fi
 
   if [[ -z $email ]]; then
-    if [[ $mode == domain ]]; then
-      ui_wizard_step 3 3 "填写 Let's Encrypt 联系邮箱"
-    else
-      ui_wizard_step 2 2 "填写 Let's Encrypt 联系邮箱"
-    fi
+    ui_wizard_step 3 3 "填写 Let's Encrypt 联系邮箱"
     prompt_validated_value email "Let's Encrypt 联系邮箱" "" validate_email_address "邮箱格式无效，请重新输入。" || return 1
   fi
   validate_email_address "$email" || die "邮箱格式无效。"
@@ -2797,6 +2833,10 @@ issue_certificate() {
   ensure_certbot_environment || return 1
   local validation="" auto_renew="true"
   case $mode:$verify_method in
+    *:http-webroot)
+      validation=http-webroot
+      issue_http_webroot "$domain" "$cert_name" "$email" "$force" "$webroot" "$mode" || rc=1
+      ;;
     domain:dns-cloudflare)
       validation=dns-cloudflare
       issue_domain_cloudflare "$domain" "$email" "$force" || rc=1
@@ -2985,6 +3025,8 @@ renew_one_certificate() {
     http-nginx|nginx)
       ensure_certbot_environment && ensure_certbot_plugin certbot-nginx || return 1
       ;;
+    # Certbot saves the Webroot directory in the renewal configuration.
+    http-webroot) ;;
     http-standalone)
       owner=$(detect_port80_owner)
       case $owner in
