@@ -28,6 +28,65 @@ source "$REPO_ROOT/xrayctl.sh"
 trap - ERR
 
 ensure_runtime_dependencies() { :; }
+test_http_webroot() (
+  local webroot_dir="$TEST_ROOT/www with spaces" expected_id expected_subject_args fixture_version
+  mkdir -p "$webroot_dir" "$CERT_DIR"
+  ensure_certbot_environment() { touch "$TEST_ROOT/webroot-prepared"; }
+  setup_certbot_renewal_timer() { :; }
+  detect_port80_owner() { touch "$TEST_ROOT/webroot-port-checked"; printf other; }
+  platform_service_stop() { exit 1; }
+  service_is_active() { return 1; }
+  sync_managed_certificate() { printf -v "$3" '%s' 0; }
+  restart_xray_if_certificate_changed() { [[ $1 == 0 ]]; }
+  certbot_cmd() {
+    local IFS=' '
+    case $1 in
+      certonly)
+        [[ $2 == --webroot && $3 == --webroot-path && $4 == "$webroot_dir" ]] || exit 1
+        [[ $* == *"--cert-name $expected_id"* && $* == *"$expected_subject_args" ]] || exit 1
+        ;;
+      renew)
+        [[ $# == 4 && $2 == --cert-name && $3 == "$expected_id" && $4 == --quiet ]] || exit 1
+        touch "$TEST_ROOT/webroot-renewed"
+        ;;
+      *) exit 1;;
+    esac
+  }
+
+  if issue_certificate webroot.example owner@example.com <<<4; then exit 1; fi
+  [[ ! -e $TEST_ROOT/webroot-prepared ]]
+
+  expected_id=webroot.example
+  expected_subject_args='-d webroot.example'
+  issue_certificate "$expected_id" owner@example.com <<<"$(
+    printf '4\nrelative/path\n%s\n' "$webroot_dir"
+  )"
+  [[ $(meta_cert_get_field "$expected_id" validation) == http-webroot ]]
+  [[ $(meta_cert_auto_renew_certs) == "$expected_id" ]]
+  renew_managed_certificates
+  [[ -f $TEST_ROOT/webroot-renewed ]]
+  rm "$TEST_ROOT/webroot-renewed"
+
+  expected_id=$(certificate_identifier_for_subject '2001:db8::1')
+  expected_subject_args='--preferred-profile shortlived --ip-address 2001:db8::1'
+  issue_certificate '2001:db8::1' owner@example.com <<<"$(printf '2\n%s\n' "$webroot_dir")"
+  [[ $(meta_cert_get_field "$expected_id" validation) == http-webroot ]]
+  renew_certificate_command "$expected_id"
+  [[ -f $TEST_ROOT/webroot-renewed && ! -e $TEST_ROOT/webroot-port-checked ]]
+
+  issue_ip_certificate() { [[ $1 == 192.0.2.1 && $2 == owner@example.com ]]; }
+  issue_certificate 192.0.2.1 owner@example.com </dev/null
+  [[ $(meta_cert_get_field "$(certificate_identifier_for_subject 192.0.2.1)" validation) == http-standalone ]]
+
+  certbot_distribution_version() { printf '%s' "$fixture_version"; }
+  certbot_supports_ip() { :; }
+  fixture_version=5.3.0
+  if certbot_version_supported; then exit 1; fi
+  fixture_version=5.4.0
+  certbot_version_supported
+)
+META_FILE="$TEST_ROOT/webroot-meta.json" CERT_DIR="$TEST_ROOT/webroot-certs" test_http_webroot
+
 validate_certificate_pair_files() { :; }
 replace_certificate_pair() {
   printf 'new certificate\n' >"$3"

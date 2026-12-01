@@ -23,7 +23,7 @@
 - 密码输入过程可见；留空时自动生成并在添加完成后显示（请避免在共享终端或录屏中操作）
 - SOCKS5、HTTP 出站新增、入站绑定和删除
 - VLESS、SS2022、SOCKS5、HTTP 分享链接与 Base64 订阅输出
-- Let's Encrypt 域名/公网 IP 签发、自动续期、已有证书导入和安全删除
+- Let's Encrypt 域名/公网 IP 签发、HTTP Webroot 自动验证与续期、已有证书导入和安全删除
 - IP 证书优先免 APT 创建 Certbot 环境；证书依赖安装均带硬超时，避免 NAT 主机无限等待软件源
 - 配置校验、systemd/OpenRC 服务与日志管理
 - 按入站累计 TCP/UDP 流量，展示统一的月度周期；可自定义每月起始日期和时间，只保留当前周期的记录
@@ -254,6 +254,8 @@ XRAYCTL_REAL_XRAY_BIN=/path/to/xray bash tests/integration/test_real_xray.sh
 同一 Certbot 数据目录存在多个 Let's Encrypt 账户时，已有证书优先沿用 lineage 记录的账户；非交互式新签发可通过 `XRAYCTL_CERTBOT_ACCOUNT=<账户ID>` 明确选择。重构前审计见 [`architecture-audit.md`](architecture-audit.md)。
 
 NAT 容器没有 `NET_ADMIN` 权限时，请使用服务商控制台管理端口。
+
+如果 80 端口已有 HTTP 服务，签发域名或公网 IP 证书时可选择 **HTTP Webroot**，填写网站根目录的绝对路径，如 `/var/www/html`。现有 HTTP 服务需要通过公网 80 端口为申请的域名或 IP 提供 `/.well-known/acme-challenge/` 文件。Certbot `5.4+` 会保存该目录供续期使用。
 
 IP 证书会优先使用现有 Python，通过 PyPA 引导 pip，不安装 `python3-venv` 系统包。只有免 APT 方式不可用时才回退包管理器；APT 默认最多等待 60 秒，pip 默认最多等待 120 秒，可分别通过 `XRAYCTL_CERT_APT_TIMEOUT`、`XRAYCTL_CERT_PIP_TIMEOUT` 调整。
 

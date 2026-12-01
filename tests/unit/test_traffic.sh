@@ -679,11 +679,13 @@ printf 'traffic accounting unit checks passed.\n'
 
 # Sandbox write paths include actual file logs and distinct management locks.
 mkdir -p "$TMP/sandbox"
-CASE_DIR="$TMP/sandbox" XRAYCTL_TESTING=1 \
-XRAYCTL_CONFIG_FILE="$TMP/sandbox/config.json" \
-XRAYCTL_LOG_DIR="$TMP/sandbox/managed logs" \
-XRAYCTL_LOCK_FILE="$TMP/sandbox/manager/lock" \
-XRAYCTL_TRAFFIC_LOCK="$TMP/sandbox/counters/lock" bash <<'BASH_SANDBOX'
+# Existing directories are resolved physically when building ReadWritePaths.
+sandbox_dir=$(cd "$TMP/sandbox" && pwd -P)
+CASE_DIR="$sandbox_dir" XRAYCTL_TESTING=1 \
+XRAYCTL_CONFIG_FILE="$sandbox_dir/config.json" \
+XRAYCTL_LOG_DIR="$sandbox_dir/managed logs" \
+XRAYCTL_LOCK_FILE="$sandbox_dir/manager/lock" \
+XRAYCTL_TRAFFIC_LOCK="$sandbox_dir/counters/lock" bash <<'BASH_SANDBOX'
 set -Eeuo pipefail
 source ./xrayctl.sh
 mkdir -p "$LOG_DIR"
