@@ -11609,6 +11609,9 @@ import socket
 HEADER_END = b"\r\n\r\n"
 HEADER_LIMIT = 8192
 CHUNK_SIZE = 65536
+HALF_CLOSE_IDLE_TIMEOUT = 60
+WRITE_STALL_TIMEOUT = 60
+CLOSE_TIMEOUT = 5
 HTTP_TOKEN = rb"[!#$%&'*+\-.^_`|~0-9A-Za-z]+"
 REQUEST_LINE = re.compile(HTTP_TOKEN + rb" /[!-~]* HTTP/1\.[01]")
 HEADER_LINE = re.compile(HTTP_TOKEN + rb":[\t\x20-\x7e\x80-\xff]*")
@@ -11642,23 +11645,70 @@ def response_header(request):
     return response + b"\r\n"
 
 
-async def copy_stream(reader, writer, prefix=b""):
+async def copy_stream(reader, writer, record_progress, prefix=b""):
     while True:
         chunk = await reader.read(CHUNK_SIZE)
         if not chunk:
             writer.write_eof()
-            await writer.drain()
+            await asyncio.wait_for(writer.drain(), WRITE_STALL_TIMEOUT)
             return
         # Mihomo expects the response header in its first read. Send it with
         # the first encrypted bytes, after the backend has replied.
         writer.write(prefix + chunk if prefix else chunk)
         prefix = b""
-        await writer.drain()
+        if writer.transport.get_write_buffer_size():
+            await asyncio.wait_for(writer.drain(), WRITE_STALL_TIMEOUT)
+        else:
+            await writer.drain()
+        record_progress()
+
+
+async def relay_streams(client_reader, client_writer, backend_reader, backend_writer, response):
+    loop = asyncio.get_running_loop()
+    last_progress = None
+
+    def record_progress():
+        nonlocal last_progress
+        if last_progress is not None:
+            last_progress = loop.time()
+
+    pumps = (
+        asyncio.create_task(copy_stream(client_reader, backend_writer, record_progress)),
+        asyncio.create_task(copy_stream(backend_reader, client_writer, record_progress, response)),
+    )
+    try:
+        done, pending = await asyncio.wait(pumps, return_when=asyncio.FIRST_COMPLETED)
+        for pump in done:
+            pump.result()
+
+        # The first EOF was forwarded. The remaining direction can still carry a response.
+        last_progress = loop.time()
+        while pending:
+            remaining = HALF_CLOSE_IDLE_TIMEOUT - (loop.time() - last_progress)
+            if remaining <= 0:
+                return
+            done, pending = await asyncio.wait(pending, timeout=remaining)
+            for pump in done:
+                pump.result()
+    finally:
+        for pump in pumps:
+            pump.cancel()
+        await asyncio.gather(*pumps, return_exceptions=True)
+
+
+async def close_writer(writer):
+    writer.close()
+    try:
+        await asyncio.wait_for(writer.wait_closed(), CLOSE_TIMEOUT)
+    except (OSError, asyncio.TimeoutError):
+        writer.transport.abort()
+    except asyncio.CancelledError:
+        writer.transport.abort()
+        raise
 
 
 async def handle_client(client_reader, client_writer, backend_port):
     backend_writer = None
-    pumps = []
     try:
         request = await asyncio.wait_for(client_reader.readuntil(HEADER_END), 10)
         if len(request) > HEADER_LIMIT:
@@ -11669,20 +11719,13 @@ async def handle_client(client_reader, client_writer, backend_port):
         )
         # readuntil has left any payload already received in the stream buffer.
         # Content-Length and Transfer-Encoding describe camouflage only.
-        pumps = [
-            asyncio.create_task(copy_stream(client_reader, backend_writer)),
-            asyncio.create_task(copy_stream(backend_reader, client_writer, response)),
-        ]
-        await asyncio.gather(*pumps)
+        await relay_streams(client_reader, client_writer, backend_reader, backend_writer, response)
     except (OSError, EOFError, asyncio.LimitOverrunError, asyncio.TimeoutError, ValueError):
         pass
     finally:
-        for pump in pumps:
-            pump.cancel()
-        if backend_writer is not None:
-            backend_writer.close()
-        client_writer.close()
-        await asyncio.gather(*pumps, return_exceptions=True)
+        await asyncio.gather(*(
+            close_writer(writer) for writer in (client_writer, backend_writer) if writer is not None
+        ))
 
 
 async def serve(listen, port, backend_port):
