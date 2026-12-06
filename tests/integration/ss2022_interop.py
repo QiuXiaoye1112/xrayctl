@@ -1,6 +1,9 @@
+import asyncio
 import base64
 from contextlib import ExitStack, contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 import json
 import os
 from pathlib import Path
@@ -12,6 +15,7 @@ import subprocess
 import sys
 import threading
 import time
+from unittest.mock import AsyncMock, Mock, patch
 from urllib.parse import parse_qs, unquote, urlsplit
 
 
@@ -106,6 +110,88 @@ def check_wire(root, relay):
                     pass
             assert not select.select([backend], [], [], 0)[0], "malformed request reached backend"
     print("ok - fragmented headers, coalesced binary payloads, half-close and invalid headers")
+
+
+async def check_half_close(relay, first_fin):
+    loop = asyncio.get_running_loop()
+    upstream_ready = loop.create_future()
+    backend = await asyncio.start_server(
+        lambda reader, writer: upstream_ready.set_result((reader, writer)), LOOPBACK, 0
+    )
+    backend_port = backend.sockets[0].getsockname()[1]
+    handler = loop.create_future()
+
+    def accept(reader, writer):
+        handler.set_result(asyncio.create_task(relay.handle_client(reader, writer, backend_port)))
+
+    public = await asyncio.start_server(accept, LOOPBACK, 0, limit=relay.HEADER_LIMIT)
+    relay_sockets = []
+    close_writer = relay.close_writer
+
+    async def track_close(writer):
+        relay_sockets.append(writer.get_extra_info("socket"))
+        await close_writer(writer)
+
+    async with backend, public:
+        with patch.object(relay, "close_writer", track_close):
+            client = await asyncio.open_connection(LOOPBACK, public.sockets[0].getsockname()[1])
+            upstream = None
+            try:
+                client[1].write(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\nrequest")
+                upstream = await asyncio.wait_for(upstream_ready, 2)
+                assert await asyncio.wait_for(upstream[0].readexactly(7), 2) == b"request"
+                upstream[1].write(b"reply")
+                header = await asyncio.wait_for(client[0].readuntil(relay.HEADER_END), 2)
+                assert header.startswith(b"HTTP/1.1 200 OK")
+                assert await asyncio.wait_for(client[0].readexactly(5), 2) == b"reply"
+
+                first, remaining = (client, upstream) if first_fin == "client" else (upstream, client)
+                first[1].write_eof()
+                assert await asyncio.wait_for(remaining[0].read(1), 2) == b"", "FIN was not forwarded"
+
+                # The transfer lasts longer than one idle interval, with regular progress.
+                for payload in (b"a", b"b", b"c"):
+                    await asyncio.sleep(relay.HALF_CLOSE_IDLE_TIMEOUT / 2)
+                    remaining[1].write(payload)
+                    assert await asyncio.wait_for(first[0].readexactly(1), 2) == payload
+
+                # Leave the peer's writer open and idle until the relay closes both sockets.
+                task = await asyncio.wait_for(handler, 2)
+                await asyncio.wait_for(asyncio.shield(task), 2)
+                assert len(relay_sockets) == 2
+                assert all(sock.fileno() == -1 for sock in relay_sockets), f"{first_fin} FIN leaked an FD"
+            finally:
+                for peer in (client, upstream):
+                    if peer is not None:
+                        peer[1].close()
+                        await asyncio.wait_for(peer[1].wait_closed(), 2)
+
+
+async def check_relay_lifecycle(path):
+    loader = SourceFileLoader("obfs_relay_under_test", str(path))
+    relay = module_from_spec(spec_from_loader(loader.name, loader))
+    loader.exec_module(relay)
+    relay.HALF_CLOSE_IDLE_TIMEOUT = 0.4
+    relay.WRITE_STALL_TIMEOUT = 0.1
+    relay.CLOSE_TIMEOUT = 0.1
+
+    await check_half_close(relay, "client")
+    await check_half_close(relay, "backend")
+
+    async def stall():
+        await asyncio.Future()
+
+    reader = asyncio.StreamReader()
+    reader.feed_data(b"pending write")
+    writer = Mock(drain=AsyncMock(side_effect=stall), wait_closed=AsyncMock(side_effect=stall))
+    writer.transport.get_write_buffer_size.return_value = 1
+    pump = asyncio.create_task(relay.copy_stream(reader, writer, lambda: None))
+    done, _ = await asyncio.wait((pump,), timeout=2)
+    assert pump in done and isinstance(pump.exception(), asyncio.TimeoutError), "write stall did not time out"
+    await asyncio.wait_for(relay.close_writer(writer), 2)
+    writer.close.assert_called_once_with()
+    writer.transport.abort.assert_called_once_with()
+    print("ok - either FIN preserves progressing traffic, idle sockets close, and blocked writes time out")
 
 
 class HttpTarget(BaseHTTPRequestHandler):
@@ -265,6 +351,7 @@ if __name__ == "__main__":
     mihomo = os.environ.get("XRAYCTL_REAL_MIHOMO_BIN")
     try:
         check_wire(root, relay)
+        asyncio.run(check_relay_lifecycle(relay))
         if xray and mihomo:
             with target(ThreadingHTTPServer, HttpTarget) as http_target, target(UDPServer, UdpTarget) as udp_target:
                 check_clients(root, repo, relay, Path(xray).resolve(), Path(mihomo).resolve(), http_target, udp_target)
