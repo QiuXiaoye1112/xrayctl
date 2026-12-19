@@ -1,0 +1,173 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.xray.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check reproducible build
+        run: |
+          recorded_commit=$(sed -n 's/^readonly XRAYCTL_BUILD_COMMIT="\([^"]*\)"/\1/p' dist/xrayctl | head -1)
+          XRAYCTL_BUILD_COMMIT="$recorded_commit" bash scripts/build.sh
+          git diff --exit-code -- dist/xrayctl
+      - name: Resolve the current Xray version once for all runners
+        id: xray
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(gh api repos/XTLS/Xray-core/releases/latest --jq .tag_name)
+          [[ $version =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  lint:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Check syntax and run ShellCheck with source following
+        env:
+          REQUIRE_SHELLCHECK: "1"
+        run: bash scripts/lint.sh --shard ${{ strategy.job-index }} ${{ strategy.job-total }}
+
+  checks:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {group: suite, shard: 0}
+          - {group: suite, shard: 1}
+          - {group: process, version: current}
+          - {group: process, version: pinned}
+          - {group: service}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: sudo apt-get update && sudo apt-get install -y iproute2 jq netcat-openbsd openssl ripgrep shellcheck unzip
+      - name: Download and verify Xray releases
+        env:
+          version: ${{ needs.prepare.outputs.version }}
+          target: ${{ matrix.version }}
+        run: |
+          set -Eeuo pipefail
+          case "$(uname -m)" in
+            x86_64) asset=Xray-linux-64.zip ;;
+            aarch64) asset=Xray-linux-arm64-v8a.zip ;;
+            *) printf 'unsupported runner architecture: %s\n' "$(uname -m)" >&2; exit 1 ;;
+          esac
+          releases=("$version")
+          if [[ $target == pinned ]]; then
+            releases=(v26.3.27)
+          fi
+          for release in "${releases[@]}"; do
+            destination="$RUNNER_TEMP/xray-${release#v}"
+            archive="$RUNNER_TEMP/Xray-${release#v}.zip"
+            digest="$RUNNER_TEMP/Xray-${release#v}.zip.dgst"
+            base="https://github.com/XTLS/Xray-core/releases/download/${release}"
+            curl --retry 3 -fsSL --connect-timeout 10 --max-time 120 "$base/$asset" -o "$archive"
+            curl --retry 3 -fsSL --connect-timeout 10 --max-time 30 "$base/$asset.dgst" -o "$digest"
+            expected=$(awk -F'= ' '$1=="SHA2-256" {print $2; exit}' "$digest")
+            printf '%s  %s\n' "$expected" "$archive" | sha256sum -c -
+            mkdir -p "$destination"
+            unzip -q "$archive" -d "$destination"
+            "$destination/xray" version | sed -n '1p'
+          done
+          printf 'XRAYCTL_REAL_XRAY_BIN=%s\n' "$RUNNER_TEMP/xray-${releases[0]#v}/xray" >>"$GITHUB_ENV"
+      - name: Download and verify Mihomo for SS2022 interoperability
+        if: matrix.group == 'suite'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          version=v1.19.34
+          asset="mihomo-linux-amd64-v1-${version}.gz"
+          gh release download "$version" -R MetaCubeX/mihomo -p "$asset" -D "$RUNNER_TEMP"
+          digest=$(gh api "repos/MetaCubeX/mihomo/releases/tags/$version" |
+            jq -er --arg asset "$asset" '.assets[] | select(.name==$asset) | .digest | sub("^sha256:"; "")')
+          printf '%s  %s\n' "$digest" "$RUNNER_TEMP/$asset" | sha256sum -c -
+          gzip -dc "$RUNNER_TEMP/$asset" >"$RUNNER_TEMP/mihomo"
+          chmod 755 "$RUNNER_TEMP/mihomo"
+          "$RUNNER_TEMP/mihomo" -v
+          printf 'XRAYCTL_REAL_MIHOMO_BIN=%s\n' "$RUNNER_TEMP/mihomo" >>"$GITHUB_ENV"
+      - name: Run the regular Linux suite
+        if: matrix.group == 'suite'
+        run: bash tests/run.sh --shard ${{ matrix.shard }} 2
+      - name: Verify real processes on each Xray release
+        if: matrix.group == 'process'
+        run: |
+          bash tests/unit/test_user_identity.sh
+          bash tests/integration/test_real_xray_user_traffic.sh
+          bash tests/integration/test_user_quota_real_xray.sh
+          XRAYCTL_TEST_DUPLICATE=1 bash tests/integration/test_user_quota_real_xray.sh
+          XRAYCTL_TEST_REALITY=1 bash tests/integration/test_user_quota_real_xray.sh
+      - name: Verify automatic user statistics on the current Xray
+        if: matrix.group == 'service'
+        run: |
+          bash tests/unit/test_install_user_stats.sh
+          XRAYCTL_TEST_AUTO_STATS=1 bash tests/integration/test_user_quota_real_xray.sh
+      - name: Verify user quota with a real systemd service
+        if: matrix.group == 'service'
+        run: |
+          for custom_logs in 0 1; do
+            sudo env XRAYCTL_TEST_CUSTOM_LOGS="$custom_logs" XRAYCTL_TEST_SYSTEMD=1 XRAYCTL_REAL_XRAY_BIN="$XRAYCTL_REAL_XRAY_BIN" bash tests/integration/test_systemd_user_quota.sh
+          done
+          sudo env XRAYCTL_TEST_SYSTEMD=1 bash tests/integration/test_traffic_timer_systemd.sh
+  # Preserve the original required check name, including when a dependency fails.
+  linux:
+    if: always()
+    needs: [prepare, lint, checks]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all Linux checks
+        run: |
+          [[ "${{ needs.prepare.result }}" == success ]]
+          [[ "${{ needs.lint.result }}" == success ]]
+          [[ "${{ needs.checks.result }}" == success ]]
+
+  alpine-openrc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run unified suite on Alpine
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src alpine:3.21 sh -ec '
+            apk add --no-cache bash curl jq openssl coreutils openrc python3 ripgrep unzip >/dev/null
+            export TERM=xterm XRAYCTL_TESTING=1
+            mkdir -p /run/openrc
+            touch /run/openrc/softlevel
+            openrc default
+            version=v26.6.27
+            asset=Xray-linux-64.zip
+            archive="/tmp/$asset"
+            digest="$archive.dgst"
+            base="https://github.com/XTLS/Xray-core/releases/download/$version"
+            curl -fsSL --connect-timeout 10 --max-time 120 "$base/$asset" -o "$archive"
+            curl -fsSL --connect-timeout 10 --max-time 30 "$base/$asset.dgst" -o "$digest"
+            expected=$(awk -F"= " "\$1==\"SHA2-256\" {print \$2; exit}" "$digest")
+            printf "%s  %s\n" "$expected" "$archive" | sha256sum -c -
+            xray_dir="/tmp/xray-${version#v}"
+            mkdir -p "$xray_dir"
+            unzip -q "$archive" -d "$xray_dir"
+            chmod 755 "$xray_dir/xray"
+            recorded_commit=$(sed -n "s/^readonly XRAYCTL_BUILD_COMMIT=\"\\([^\"]*\\)\"/\\1/p" dist/xrayctl | head -1)
+            XRAYCTL_BUILD_COMMIT="$recorded_commit" bash scripts/build.sh
+            sh -n alpine/install.sh
+            bash tests/run.sh
+            XRAYCTL_REAL_XRAY_BIN="$xray_dir/xray" bash tests/integration/test_real_xray.sh
+            XRAYCTL_REAL_XRAY_BIN="$xray_dir/xray" bash tests/integration/test_user_outbound_real_xray.sh
+            XRAYCTL_REAL_XRAY_BIN="$xray_dir/xray" XRAYCTL_TEST_OPENRC=1 bash tests/integration/test_openrc_user_quota.sh
+          '
