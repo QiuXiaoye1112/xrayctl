@@ -263,6 +263,8 @@ scoped_core_matches() {
 
 # Stage on the same filesystem. Keep an executable backup until the service
 # has passed its startup check. Do not start an intentionally stopped service.
+# EXIT trap reads locked and swapped on all paths.
+# shellcheck disable=SC2034
 scoped_core_upgrade() (
   local mode=${1:-update} stage active=0 locked=0 swapped=0
   if ! scoped_core_supported || [[ ! -x $XRAY_BIN || ! -f $CONFIG_FILE ]]; then

@@ -7,9 +7,9 @@ IFS=$'\n\t'
 
 readonly XRAYCTL_VERSION="1.1"
 readonly XRAYCTL_BUILD_COMMIT="${XRAYCTL_BUILD_COMMIT:-development}"
-readonly XRAY_CORE_PINNED_VERSION="26.12.22"
-readonly XRAY_SCOPED_URL="https://github.com/QiuXiaoye1112/xrayctl/releases/download/xray-scoped-v26.12.22-r1/xray-linux-amd64"
-readonly XRAY_SCOPED_SHA256="a840639fd19a2f0f4b56cbacad521b825c04ca2e521e58e94c9641dfdd06ca3b"
+readonly XRAY_CORE_PINNED_VERSION="26.6.27"
+readonly XRAY_SCOPED_URL="https://github.com/QiuXiaoye1112/xrayctl/releases/download/xray-scoped-v26.6.27-r1/xray-linux-amd64"
+readonly XRAY_SCOPED_SHA256="PENDING"
 readonly OFFICIAL_INSTALLER_URL="https://github.com/XTLS/Xray-install/raw/main/install-release.sh"
 readonly XRAY_RELEASE_API="https://api.github.com/repos/XTLS/Xray-core/releases/latest"
 readonly XRAY_RELEASE_BASE="https://github.com/XTLS/Xray-core/releases/download"

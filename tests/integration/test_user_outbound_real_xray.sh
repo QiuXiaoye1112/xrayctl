@@ -126,7 +126,8 @@ write_vless_client_config() {
       log:{loglevel:"warning"},
       inbounds:[{tag:"client-socks",listen:"127.0.0.1",port:$socks,protocol:"socks",settings:{auth:"noauth"}}],
       outbounds:[
-        {tag:"to-vless",protocol:"vless",settings:{address:"127.0.0.1",port:$server,id:"33333333-3333-4333-8333-333333333333",encryption:"none"},streamSettings:{network:"raw",security:"none"}},
+        {tag:"to-vless",protocol:"vless",settings:{vnext:[{address:"127.0.0.1",port:$server,users:[
+          {id:"33333333-3333-4333-8333-333333333333",encryption:"none"}]}]},streamSettings:{network:"raw",security:"none"}},
         {tag:"direct",protocol:"freedom"}
       ],
       routing:{rules:[{type:"field",inboundTag:["client-socks"],outboundTag:"to-vless"}]}

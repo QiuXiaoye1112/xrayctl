@@ -21,7 +21,7 @@ trap cleanup EXIT
 base=$(test_choose_port_base 8)
 api=$base; inbound=$((base+1)); alice=$((base+2)); bob=$((base+3)); target=$((base+4))
 jq --argjson api "$api" --argjson port "$inbound" '.api.listen="127.0.0.1:\($api)" | .inbounds[0].port=$port' "$root/tests/fixtures/user-traffic/server.json" > "$tmp/server.json"
-jq --argjson port "$inbound" --argjson alice "$alice" --argjson bob "$bob" '.inbounds[0].port=$alice | .inbounds[1].port=$bob | .outbounds[].settings.port=$port' "$root/tests/fixtures/user-traffic/client.json" > "$tmp/client.json"
+jq --argjson port "$inbound" --argjson alice "$alice" --argjson bob "$bob" '.inbounds[0].port=$alice | .inbounds[1].port=$bob | .outbounds[].settings.vnext[0].port=$port' "$root/tests/fixtures/user-traffic/client.json" > "$tmp/client.json"
 "$bin" run -test -config "$tmp/server.json" >/dev/null
 "$bin" run -test -config "$tmp/client.json" >/dev/null
 "$bin" run -config "$tmp/server.json" > "$tmp/server.log" 2>&1 & server_pid=$!

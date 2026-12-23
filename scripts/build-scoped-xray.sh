@@ -4,9 +4,9 @@ set -Eeuo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-git clone --quiet --depth 1 --branch v26.12.22 https://github.com/XTLS/Xray-core.git "$work/core"
+git clone --quiet --depth 1 --branch v26.6.27 https://github.com/XTLS/Xray-core.git "$work/core"
 cd "$work/core"
-[[ $(git rev-parse HEAD) == cb0b20ee851d7fd68a903756b0c6ae3cd6486349 ]]
+[[ $(git rev-parse HEAD) == 45cf2898ab12e97a55dd8f1f3d78d903340bdc9e ]]
 git apply "$root/patches/xr-account.patch"
 mkdir -p "$root/dist"
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -mod=readonly \

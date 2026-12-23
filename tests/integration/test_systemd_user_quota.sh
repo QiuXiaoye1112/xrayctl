@@ -73,7 +73,7 @@ wait_server() {
 wait_server
 pid_before=$(systemctl show "$name" -p MainPID --value)
 alice=$((base+2)); bob=$((base+3)); target=$((base+4))
-jq --argjson port "$inbound" --argjson alice "$alice" --argjson bob "$bob" '.inbounds[0].port=$alice | .inbounds[1].port=$bob | .outbounds[].settings.port=$port' "$root/tests/fixtures/user-traffic/client.json" >"$TEST_ROOT/client.json"
+jq --argjson port "$inbound" --argjson alice "$alice" --argjson bob "$bob" '.inbounds[0].port=$alice | .inbounds[1].port=$bob | .outbounds[].settings.vnext[0].port=$port' "$root/tests/fixtures/user-traffic/client.json" >"$TEST_ROOT/client.json"
 "$TEST_ROOT/bin/xray" run -config "$TEST_ROOT/client.json" >"$TEST_ROOT/client.log" 2>&1 & client_pid=$!
 ready=0
 for attempt in {1..50}; do

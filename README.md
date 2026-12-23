@@ -112,7 +112,7 @@ wget -qO- https://raw.githubusercontent.com/QiuXiaoye1112/xrayctl/main/alpine/in
 
 ### 配套核心
 
-[Linux amd64 核心和校验文件](https://github.com/QiuXiaoye1112/xrayctl/releases/tag/xray-scoped-v26.12.22-r1) 适用于 systemd 和 Alpine/OpenRC。安装前管理脚本会核对内置 SHA-256、功能标识和现有配置。启动失败会尝试恢复旧核心。切换后请使用原安装命令更新，直接覆盖为官方核心会导致重名用户失去独立计数。
+[Linux amd64 核心和校验文件](https://github.com/QiuXiaoye1112/xrayctl/releases/tag/xray-scoped-v26.6.27-r1) 适用于 systemd 和 Alpine/OpenRC。安装前管理脚本会核对内置 SHA-256、功能标识和现有配置。启动失败会尝试恢复旧核心。切换后请使用原安装命令更新，直接覆盖为官方核心会导致重名用户失去独立计数。
 
 维护时使用 `scripts/build-scoped-xray.sh` 中固定的 Xray 源码提交和 `patches/xr-account.patch`。推送新的 `xray-scoped-v*` 标签会触发 GitHub Actions 编译、实测和发布。验证发布包后再更新 `src/core.sh` 的 URL、版本和摘要，并运行 `XRAYCTL_BUILD_COMMIT=release bash scripts/build.sh`。
 

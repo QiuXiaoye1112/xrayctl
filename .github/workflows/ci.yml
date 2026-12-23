@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    tags-ignore: ["xray-scoped-v*"]
   pull_request:
 
 permissions:
@@ -19,14 +20,9 @@ jobs:
           recorded_commit=$(sed -n 's/^readonly XRAYCTL_BUILD_COMMIT="\([^"]*\)"/\1/p' dist/xrayctl | head -1)
           XRAYCTL_BUILD_COMMIT="$recorded_commit" bash scripts/build.sh
           git diff --exit-code -- dist/xrayctl
-      - name: Resolve the current Xray version once for all runners
+      - name: Test the selected compatible release
         id: xray
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version=$(gh api repos/XTLS/Xray-core/releases/latest --jq .tag_name)
-          [[ $version =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+        run: echo "version=v26.6.27" >> "$GITHUB_OUTPUT"
 
   lint:
     runs-on: ubuntu-latest
