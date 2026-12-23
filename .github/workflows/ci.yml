@@ -119,6 +119,17 @@ jobs:
         run: |
           bash tests/unit/test_install_user_stats.sh
           XRAYCTL_TEST_AUTO_STATS=1 bash tests/integration/test_user_quota_real_xray.sh
+      - name: Verify pinned core artifact, upgrade and scoped counters
+        if: matrix.group == 'service'
+        run: |
+          XRAYCTL_TESTING=1 source ./xrayctl.sh
+          export XRAYCTL_TEST_CORE="$RUNNER_TEMP/xray-scoped"
+          curl --retry 3 -fsSL "$XRAY_SCOPED_URL" -o "$XRAYCTL_TEST_CORE"
+          scoped_core_matches "$XRAYCTL_TEST_CORE"
+          chmod 755 "$XRAYCTL_TEST_CORE"
+          bash tests/integration/test_scoped_upgrade.sh
+          XRAYCTL_REAL_XRAY_BIN="$XRAYCTL_TEST_CORE" bash tests/integration/test_account_user_quota_real_xray.sh
+          echo "XRAYCTL_REAL_XRAY_BIN=$XRAYCTL_TEST_CORE" >>"$GITHUB_ENV"
       - name: Verify user quota with a real systemd service
         if: matrix.group == 'service'
         run: |

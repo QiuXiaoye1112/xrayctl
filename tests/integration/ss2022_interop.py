@@ -282,9 +282,9 @@ def check_clients(root, repo, relay, xray, mihomo, http_target, udp_target):
 
     def xray_outbound(name, keys):
         # Match the HTTP request shape produced by v2rayN's RAW template.
-        return {"tag": name, "protocol": "shadowsocks", "settings": {"servers": [{
+        return {"tag": name, "protocol": "shadowsocks", "settings": {
             "address": link.hostname, "port": link.port, "method": method, "password": keys,
-        }]}, "streamSettings": {"network": "raw", "rawSettings": {"header": {"type": "http", "request": {
+        }, "streamSettings": {"network": "raw", "rawSettings": {"header": {"type": "http", "request": {
             "version": "1.1", "method": "GET", "path": ["/"], "headers": {
                 "Host": [host], "User-Agent": ["curl/7.68.0"], "Accept-Encoding": ["gzip, deflate"],
                 "Connection": ["keep-alive"], "Pragma": ["no-cache"],

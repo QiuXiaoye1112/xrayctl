@@ -7,6 +7,7 @@ export XRAYCTL_TESTING=1 XRAYCTL_CONFIG_DIR="$case_dir/config" XRAYCTL_META_FILE
 export XRAYCTL_TRAFFIC_FILE="$case_dir/traffic.json" XRAYCTL_LOCK_FILE="$case_dir/lock"
 export XRAYCTL_TMP_DIR="$case_dir/tmp" XRAYCTL_OPENRC_INIT_DIR="$case_dir/openrc"
 source "$root/xrayctl.sh"
+scoped_core_supported() { return 1; }
 trap 'rm -rf "$case_dir"' EXIT
 mkdir -p "$case_dir/openrc"
 events="$case_dir/events"

@@ -5,9 +5,11 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-readonly XRAYCTL_VERSION="1.0"
+readonly XRAYCTL_VERSION="1.1"
 readonly XRAYCTL_BUILD_COMMIT="release"
-readonly XRAY_CORE_PINNED_VERSION="26.6.27"
+readonly XRAY_CORE_PINNED_VERSION="26.12.22"
+readonly XRAY_SCOPED_URL="https://github.com/QiuXiaoye1112/xrayctl/releases/download/xray-scoped-v26.12.22-r1/xray-linux-amd64"
+readonly XRAY_SCOPED_SHA256="a840639fd19a2f0f4b56cbacad521b825c04ca2e521e58e94c9641dfdd06ca3b"
 readonly OFFICIAL_INSTALLER_URL="https://github.com/XTLS/Xray-install/raw/main/install-release.sh"
 readonly XRAY_RELEASE_API="https://api.github.com/repos/XTLS/Xray-core/releases/latest"
 readonly XRAY_RELEASE_BASE="https://github.com/XTLS/Xray-core/releases/download"
@@ -7758,7 +7760,7 @@ restart_service() {
     if [[ ${TRAFFIC_LOCK_HELD:-0} != 1 ]] && service_is_active && traffic_user_managed_config; then
       traffic_user_collect_serialized || warn "重启前未能采集用户流量，未采集部分可能丢失。"
     fi
-    platform_service_restart
+    platform_service_restart || return 1
     if ! service_is_active; then
       platform_service_logs 20 >&2 || true
       return 1
@@ -8001,8 +8003,72 @@ _service_install_output() {
 }
 
 # Refresh xrayctl-owned resources without touching the running Xray core.
+scoped_core_supported() {
+  [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]]
+}
+
+scoped_core_matches() {
+  local digest
+  digest=$(sha256sum "$1") || return 1
+  [[ ${digest%% *} == "$XRAY_SCOPED_SHA256" ]]
+}
+
+# Stage on the same filesystem. Keep an executable backup until the service
+# has passed its startup check. Do not start an intentionally stopped service.
+scoped_core_upgrade() (
+  local mode=${1:-update} stage active=0 locked=0 swapped=0
+  if ! scoped_core_supported || [[ ! -x $XRAY_BIN || ! -f $CONFIG_FILE ]]; then
+    if [[ $mode == install ]]; then restart_service || return 1; fi
+    return 0
+  fi
+  if traffic_scoped_accounts && scoped_core_matches "$XRAY_BIN"; then
+    if [[ $mode == install ]]; then restart_service || return 1; fi
+    return 0
+  fi
+  stage=$(mktemp -d "${XRAY_BIN}.upgrade.XXXXXX") || return 1
+  trap '
+    if ((swapped)); then
+      if mv -f "$stage/previous" "$XRAY_BIN"; then
+        warn "核心切换失败，已恢复原核心。"
+        if ((active)); then restart_service || warn "原核心未能启动，请检查服务日志。"; fi
+      else
+        warn "自动恢复失败，原核心保存在 $stage/previous"
+      fi
+    fi
+    if ((locked)); then traffic_lock_release; fi
+    rm -f "$stage/new"
+    if ((!swapped)); then rm -f "$stage/previous"; fi
+    rmdir "$stage" 2>/dev/null || true
+  ' EXIT
+  trap 'exit 1' INT TERM HUP
+  info "正在下载支持跨入站同名用户的 Xray 核心。"
+  curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 --retry 3 \
+    --connect-timeout 15 --max-time 240 "$XRAY_SCOPED_URL" -o "$stage/new" || return 1
+  scoped_core_matches "$stage/new" || { error "Xray 核心 SHA-256 校验失败。"; return 1; }
+  chmod 755 "$stage/new" || return 1
+  XRAY_BIN="$stage/new" traffic_scoped_accounts || return 1
+  XRAY_BIN="$stage/new" validate_candidate "$CONFIG_FILE" || return 1
+  cp -p "$XRAY_BIN" "$stage/previous" || return 1
+  traffic_lock_acquire || return 1
+  locked=1
+  if service_is_active; then
+    active=1
+    if [[ $mode == update && -f $TRAFFIC_FILE ]] && traffic_user_managed_config; then
+      traffic_user_collect_locked || { error "无法采集升级前的流量，保留原核心。"; return 1; }
+    fi
+  fi
+  swapped=1
+  mv -f "$stage/new" "$XRAY_BIN" || return 1
+  if ((active)) || [[ $mode == install ]]; then
+    restart_service || return 1
+  fi
+  swapped=0
+  info "已启用 Xray 跨入站独立计数。"
+)
+
 update_script_resources() {
   ensure_runtime_dependencies internal-script-update
+  scoped_core_upgrade update || return 1
   install_quick_command
   if traffic_is_enabled; then
     traffic_cleanup_legacy_rules || warn "旧版入站统计规则未能清理，用户额度仍可使用。"
@@ -8016,18 +8082,29 @@ update_script_resources() {
         ;;
     esac
   fi
-  info "xrayctl 管理脚本已更新，Xray 核心未重启。"
+  info "xrayctl 管理脚本已更新。"
 }
 
 install_or_update_xray() {
   ensure_runtime_dependencies install
   local version=${1:-$XRAY_CORE_PINNED_VERSION} installer install_log status preserved_config="" had_runtime_user=0
+  local scoped=0
+  if scoped_core_supported; then
+    if [[ ${version#v} == "$XRAY_CORE_PINNED_VERSION" ]]; then
+      scoped=1
+    elif traffic_scoped_accounts; then
+      error "切换到官方核心会合并同名账号的计数。请使用不带版本号的安装命令。"
+      return 1
+    fi
+  fi
   id "$RUNTIME_USER" >/dev/null 2>&1 && had_runtime_user=1
   if service_is_active && traffic_user_managed_config; then
     traffic_user_collect_serialized || warn "安装前未能采集用户流量，未采集部分可能丢失。"
   fi
   _service_snapshot_existing_config preserved_config
-  if [[ $(platform_init_system) == openrc ]]; then
+  if ((scoped)) && [[ -x $XRAY_BIN ]] && service_exists; then
+    info "保留现有服务和地理数据，检查核心版本。"
+  elif [[ $(platform_init_system) == openrc ]]; then
     install_xray_core_openrc "$version"
   else
     installer=$(temp_file)
@@ -8063,7 +8140,7 @@ install_or_update_xray() {
   install_quick_command
   validate_candidate "$CONFIG_FILE"
   platform_service_enable >/dev/null
-  restart_service
+  if ((scoped)); then scoped_core_upgrade install || return 1; else restart_service || return 1; fi
   obfs_services_sync_action restart || warn "部分 obfs-server 服务重启失败，请运行 xrayctl obfs status 查看。"
   traffic_runtime_ensure || warn "用户流量采集任务启动失败，请检查定时服务。"
   info "Xray 已安装/修复：$($XRAY_BIN version | sed -n '1p')"

@@ -52,18 +52,18 @@ if [[ ${XRAYCTL_TEST_AUTO_STATS:-0} == 1 ]]; then
 else
   traffic_user_prepare_config "$TEST_ROOT/input.json" "$CONFIG_FILE" "127.0.0.1:$api"
 fi
-jq --argjson port "$inbound" --argjson alice "$alice" --argjson bob "$bob" '.inbounds[0].port=$alice | .inbounds[1].port=$bob | .outbounds[].settings.vnext[0].port=$port' "$root/tests/fixtures/user-traffic/client.json" >"$TEST_ROOT/client.json"
+jq --argjson port "$inbound" --argjson alice "$alice" --argjson bob "$bob" '.inbounds[0].port=$alice | .inbounds[1].port=$bob | .outbounds[].settings.port=$port' "$root/tests/fixtures/user-traffic/client.json" >"$TEST_ROOT/client.json"
 if [[ ${XRAYCTL_TEST_DUPLICATE:-0} == 1 ]]; then
   jq --argjson port "$other_in" --argjson socks "$other_socks" '
     .inbounds += [{tag:"other-in",listen:"127.0.0.1",port:$socks,protocol:"socks",settings:{auth:"noauth"}}] |
-    (.outbounds[0] | .tag="other" | .settings.vnext[0].port=$port | .settings.vnext[0].users[0].id="123e4567-e89b-12d3-a456-426614174002") as $other |
+    (.outbounds[0] | .tag="other" | .settings.port=$port | .settings.id="123e4567-e89b-12d3-a456-426614174002") as $other |
     .outbounds += [$other] | .routing.rules += [{type:"field",inboundTag:["other-in"],outboundTag:"other"}]' "$TEST_ROOT/client.json" >"$TEST_ROOT/duplicate-client.json"
   mv "$TEST_ROOT/duplicate-client.json" "$TEST_ROOT/client.json"
 fi
 if [[ ${XRAYCTL_TEST_REALITY:-0} == 1 ]]; then
   jq --arg public "$public" --arg name "$reality_name" '
     .log.loglevel="debug" | .outbounds[].streamSettings={network:"raw",security:"reality",realitySettings:{show:true,serverName:$name,fingerprint:"chrome",publicKey:$public,shortId:"0123456789abcdef",spiderX:"/"}} |
-    .outbounds[].settings.vnext[0].users[].flow="xtls-rprx-vision"' "$TEST_ROOT/client.json" >"$TEST_ROOT/reality-client.json"
+    .outbounds[].settings.flow="xtls-rprx-vision"' "$TEST_ROOT/client.json" >"$TEST_ROOT/reality-client.json"
   mv "$TEST_ROOT/reality-client.json" "$TEST_ROOT/client.json"
 fi
 printf '%s\n' '{"schema":4,"inbounds":{},"certificates":{},"managedResources":{},"migrations":{}}' > "$META_FILE"

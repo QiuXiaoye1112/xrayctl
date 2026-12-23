@@ -13,6 +13,7 @@ fi
 export XRAYCTL_RUNTIME_OWNER XRAYCTL_RUNTIME_GROUP
 XRAYCTL_RUNTIME_OWNER=$(id -un); XRAYCTL_RUNTIME_GROUP=$(id -gn)
 source ./xrayctl.sh
+scoped_core_supported() { return 1; }
 trap 'rm -rf "$root"' EXIT
 write_default_config
 mkdir -p "$XRAYCTL_LOG_DIR"
