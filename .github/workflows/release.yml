@@ -1,0 +1,25 @@
+name: Publish xrayctl
+on:
+  push:
+    tags: ['v[0-9]*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          [[ $version =~ ^[0-9]+([.][0-9]+)+$ ]]
+          XRAYCTL_BUILD_COMMIT=release bash scripts/build.sh
+          git diff --exit-code -- dist/xrayctl
+          [[ $(bash dist/xrayctl version) == "xrayctl $version" ]]
+          git archive --format=zip --prefix="xrayctl-$version/" HEAD >"dist/xrayctl-$version.zip"
+          cd dist
+          sha256sum xrayctl "xrayctl-$version.zip" >SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "xrayctl $version" --notes-file "../.github/releases/$GITHUB_REF_NAME.md" xrayctl "xrayctl-$version.zip" SHA256SUMS
