@@ -245,7 +245,6 @@ _service_install_output() {
   '
 }
 
-# Refresh xrayctl-owned resources without touching the running Xray core.
 scoped_core_supported() {
   [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]]
 }
@@ -311,6 +310,7 @@ scoped_core_upgrade() (
   info "已启用 Xray 跨入站独立计数。"
 )
 
+# Refresh xrayctl-owned resources and migrate x86_64 installs to the verified scoped core when needed.
 update_script_resources() {
   ensure_runtime_dependencies internal-script-update
   scoped_core_upgrade update || return 1
@@ -347,7 +347,7 @@ install_or_update_xray() {
     traffic_user_collect_serialized || warn "安装前未能采集用户流量，未采集部分可能丢失。"
   fi
   _service_snapshot_existing_config preserved_config
-  if ((scoped)) && [[ -x $XRAY_BIN ]] && service_exists; then
+  if ((scoped)) && [[ -x $XRAY_BIN && -f ${XRAY_SHARE_DIR}/geoip.dat && -f ${XRAY_SHARE_DIR}/geosite.dat ]] && service_exists; then
     info "保留现有服务和地理数据，检查核心版本。"
   elif [[ $(platform_init_system) == openrc ]]; then
     install_xray_core_openrc "$version"

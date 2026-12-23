@@ -102,4 +102,33 @@ _service_prepare_user_stats 2>/dev/null
   filtered=$(printf 'Downloading verification file\nwarning: Failed to enable and start the Xray service\ninfo: Xray 26.6.27 is installed.\n' | _service_install_output)
   [[ $filtered != *'Failed to enable and start'* && $filtered == *'核心安装完成'* ]]
 )
+(
+  scoped_core_supported() { return 0; }
+  service_exists() { return 0; }
+  XRAY_BIN="$root/fake-xray"
+  XRAY_SHARE_DIR="$root/share"
+  mkdir -p "$XRAY_SHARE_DIR"
+  printf '#!/bin/sh\nprintf "Xray fixture\\n"\n' >"$XRAY_BIN"
+  chmod +x "$XRAY_BIN"
+  ensure_runtime_dependencies() { :; }
+  _service_snapshot_existing_config() { printf -v "$1" '%s' ''; }
+  _service_restore_or_initialize_config() { write_default_config; }
+  platform_init_system() { printf openrc; }
+  setup_runtime_access() { :; }
+  write_openrc_service() { :; }
+  install_quick_command() { :; }
+  platform_service_enable() { :; }
+  traffic_runtime_ensure() { :; }
+  scoped_core_upgrade() { [[ $1 == install ]]; }
+  openrc_calls=0
+  install_xray_core_openrc() {
+    openrc_calls=$((openrc_calls + 1))
+    : >"${XRAY_SHARE_DIR}/geoip.dat"
+    : >"${XRAY_SHARE_DIR}/geosite.dat"
+  }
+  install_or_update_xray >/dev/null
+  ((openrc_calls == 1))
+  install_or_update_xray >/dev/null
+  ((openrc_calls == 1))
+)
 printf 'ok - install prepares user stats without extra restart or altering conflicting APIs\n'

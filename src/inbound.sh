@@ -341,7 +341,10 @@ rename_inbound() {
         .inboundTag |= map(if .==$old then $new else . end)
       elif .inboundTag==$old then .inboundTag=$new
       else . end |
-      if (.ruleTag // "")==("xrayctl-outbound:"+$old) then .ruleTag=("xrayctl-outbound:"+$new) else . end
+      if (.ruleTag // "")==("xrayctl-outbound:"+$old) then .ruleTag=("xrayctl-outbound:"+$new)
+      elif ((.ruleTag // "")|startswith("xrayctl-user-limit:xctl:")) and .inboundTag==[$new] and (.user|type)=="array" and (.user|length)==1 and (.user[0]|type)=="string" then
+        .ruleTag=("xrayctl-user-limit:xctl:"+($new|@base64)+":"+(.user[0]|@base64))
+      else . end
     ))' "$CONFIG_FILE" >"$tmp"
   XRAYCTL_QUIET_CONFIG_APPLIED=1 state_apply_candidate_file "$tmp" state_commit_inbound_rename "$old_tag" "$new_tag" || return
   if ((was_obfs == 1)); then
@@ -804,7 +807,8 @@ delete_client() {
         .accounts=$all | .users=$all
       ) |
       if (.routing.rules|type)=="array" then .routing.rules |= map(select(
-        (.ruleTag // "") != ("xrayctl-user-limit:"+$id) ) | if managed_user_rule($tag;$id) then replace_user_term($id;"") else . end) else . end |
+        user_rule("xrayctl-user-limit:";$tag;$id) | not
+      ) | if managed_user_rule($tag;$id) then replace_user_term($id;"") else . end) else . end |
       del(.accounts,.users,.auth)' "$CONFIG_FILE" >"$tmp"
   else
     managed_id=$(jq -r --arg tag "$tag" --arg client_label "$label" '.inbounds[]|select(.tag==$tag)|.settings.clients[]?|select((.xrayctlLabel // .email)==$client_label)|.email // empty' "$CONFIG_FILE")
@@ -813,7 +817,8 @@ delete_client() {
     jq --arg tag "$tag" --arg client_label "$label" --arg id "$managed_id" "$OUTBOUND_USER_MATCH_JQ"'
       (.inbounds[]|select(.tag==$tag)|.settings.clients) |= map(select((.xrayctlLabel // .email)!=$client_label)) |
       if (.routing.rules|type)=="array" then .routing.rules |= map(select(
-        ($id=="" or (.ruleTag // "") != ("xrayctl-user-limit:"+$id)) ) | if managed_user_rule($tag;$id) then replace_user_term($id;"") else . end) else . end
+        $id=="" or (user_rule("xrayctl-user-limit:";$tag;$id) | not)
+      ) | if managed_user_rule($tag;$id) then replace_user_term($id;"") else . end) else . end
     ' "$CONFIG_FILE" >"$tmp"
   fi
   state_apply_candidate_file "$tmp" state_commit_user_template_identity "$tag" "$managed_id" "" || return
@@ -881,7 +886,7 @@ rotate_client_credential() {
 
 rename_client() {
   ensure_runtime_dependencies client-rename; require_xray_installed; ensure_config
-  local tag=${1-} old_label=${2-} new_label=${3-} protocol count tmp old_identity new_identity
+  local tag=${1-} old_label=${2-} new_label=${3-} protocol count tmp old_identity new_identity scoped_accounts=false
   [[ -n $tag ]] || select_inbound tag '^(vless|shadowsocks|socks|http)$' || return
   [[ -n $old_label ]] || select_client old_label "$tag" || return
   protocol=$(jq -r --arg tag "$tag" '.inbounds[]|select(.tag==$tag)|.protocol' "$CONFIG_FILE")
@@ -897,15 +902,18 @@ rename_client() {
   fi
   tmp=$(temp_file)
   if [[ $protocol == socks || $protocol == http ]]; then
+    if traffic_scoped_accounts; then scoped_accounts=true; fi
     count=$(jq --arg tag "$tag" --arg client_label "$old_label" '[.inbounds[]|select(.tag==$tag)|(.settings.accounts // .settings.users // [])[]|select(.user==$client_label)]|length' "$CONFIG_FILE")
     ((count > 0)) || { rm -f "$tmp"; die "找不到用户：$old_label"; }
-    jq --arg tag "$tag" --arg old "$old_label" --arg new "$new_label" "$OUTBOUND_USER_MATCH_JQ"'
+    jq --arg tag "$tag" --arg old "$old_label" --arg new "$new_label" --argjson scoped "$scoped_accounts" "$OUTBOUND_USER_MATCH_JQ"'
       (.inbounds[]|select(.tag==$tag)|.settings) |= (
         ((.accounts // .users // [])|map(if .user==$old then .user=$new else . end)) as $all |
         .accounts=$all | .users=$all
       ) |
       if (.routing.rules|type)=="array" then .routing.rules |= map(
-        if (.ruleTag // "")==("xrayctl-user-limit:"+$old) then .ruleTag="xrayctl-user-limit:"+$new | .user=[$new]
+        if user_rule("xrayctl-user-limit:";$tag;$old) then
+          .ruleTag=("xrayctl-user-limit:" + (if $scoped then ("xctl:"+($tag|@base64)+":"+($new|@base64)) else $new end)) |
+          .user=[$new]
         elif managed_user_rule($tag;$old) then replace_user_term($old;$new)
         else . end
       ) else . end |
@@ -928,7 +936,9 @@ rename_client() {
       traffic_lock_acquire || { rm -f "$tmp"; return 1; }
       lock_owned=1
     fi
-    if [[ -f $TRAFFIC_FILE ]] && jq -e --arg old "$old_label" --arg new "$new_label" '$old!=$new and any(.inbounds[]?; .users[$new]!=null)' "$TRAFFIC_FILE" >/dev/null; then
+    if [[ -f $TRAFFIC_FILE ]] && jq -e --arg tag "$tag" --arg old "$old_label" --arg new "$new_label" --argjson scoped "$scoped_accounts" '
+      $old!=$new and (if $scoped then (.inbounds[$tag].users[$new]!=null) else any(.inbounds[]?; .users[$new]!=null) end)
+    ' "$TRAFFIC_FILE" >/dev/null; then
       ((lock_owned == 0)) || traffic_lock_release
       rm -f "$tmp"
       warn "目标用户名已有历史流量记录，无法安全合并；请先清理该旧账号记录。"
