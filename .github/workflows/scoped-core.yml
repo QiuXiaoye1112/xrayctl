@@ -1,0 +1,34 @@
+name: Scoped Xray core
+on:
+  push:
+    tags: ['xray-scoped-v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.0'
+          cache: false
+      - run: sudo apt-get update && sudo apt-get install -y jq netcat-openbsd
+      - run: bash scripts/build-scoped-xray.sh
+      - name: Verify same-name isolation on Linux and Alpine
+        run: |
+          export XRAYCTL_REAL_XRAY_BIN="$PWD/dist/xray-scoped"
+          bash tests/integration/test_account_user_quota_real_xray.sh
+          docker run --rm -v "$PWD:/repo:ro" -w /repo -e XRAYCTL_REAL_XRAY_BIN=/repo/dist/xray-scoped alpine:3.22 sh -ec '
+            apk add --no-cache bash jq curl netcat-openbsd coreutils util-linux procps iproute2 openssl
+            bash tests/integration/test_account_user_quota_real_xray.sh'
+      - name: Publish versioned core
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          mv xray-scoped xray-linux-amd64
+          sha256sum xray-linux-amd64 > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false --title "$GITHUB_REF_NAME" --notes "Linux amd64 (systemd / Alpine OpenRC). Xray-core with per-inbound HTTP and SOCKS user counters. Source and patch in scripts/build-scoped-xray.sh and patches/." xray-linux-amd64 SHA256SUMS
