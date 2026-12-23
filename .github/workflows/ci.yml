@@ -189,11 +189,12 @@ jobs:
         env:
           URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/dist/xrayctl
         run: |
-          sudo env XRAYCTL_SCRIPT_URL="$URL" bash install.sh 26.6.27
+          sudo env XRAYCTL_SCRIPT_URL="https://raw.githubusercontent.com/QiuXiaoye1112/xrayctl/ac043a02e550a7552de7b3f277e850658d35ec4e/dist/xrayctl" bash install.sh 26.6.27
           sudo systemctl is-active xray
+          /usr/local/bin/xray version | grep "Xray 26.6.27 "
           sudo env XRAYCTL_SCRIPT_URL="$URL" bash install.sh
           sudo systemctl is-active xray
-          /usr/local/bin/xray version | grep xctl-scoped-v1
+          /usr/local/bin/xray version | grep "Xray 26.6.27 .* xctl-scoped-v1"
           pid=$(systemctl show -p MainPID --value xray)
           sudo env XRAYCTL_SCRIPT_URL="$URL" bash install.sh
           test "$pid" = "$(systemctl show -p MainPID --value xray)"
@@ -208,7 +209,7 @@ jobs:
             openrc default
             sh alpine/install.sh
             rc-service xray status
-            xray version | grep xctl-scoped-v1
+            xray version | grep "Xray 26.6.27 .* xctl-scoped-v1"
             pid=$(cat /run/xray.pid)
             sh alpine/install.sh
             test "$pid" = "$(cat /run/xray.pid)"

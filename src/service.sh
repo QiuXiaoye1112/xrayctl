@@ -153,13 +153,8 @@ install_xray_core_openrc() {
   local requested=${1-} version asset base archive digest expected actual work
   install_packages unzip
   asset=$(xray_release_asset)
-  if [[ -n $requested ]]; then
-    version="v${requested#v}"
-  else
-    version=$(curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
-      --connect-timeout 15 --max-time 60 "$XRAY_RELEASE_API" | jq -r '.tag_name // empty')
-    [[ $version == v* ]] || die "无法获取 Xray 最新版本。"
-  fi
+  requested=${requested:-$XRAY_CORE_PINNED_VERSION}
+  version="v${requested#v}"
   base="${XRAY_RELEASE_BASE}/${version}"
   work=$(mktemp -d "$(runtime_tmp_dir)/xrayctl-openrc.XXXXXX")
   archive="${work}/${asset}"

@@ -9,9 +9,8 @@ readonly XRAYCTL_VERSION="1.1"
 readonly XRAYCTL_BUILD_COMMIT="release"
 readonly XRAY_CORE_PINNED_VERSION="26.6.27"
 readonly XRAY_SCOPED_URL="https://github.com/QiuXiaoye1112/xrayctl/releases/download/xray-scoped-v26.6.27-r1/xray-linux-amd64"
-readonly XRAY_SCOPED_SHA256="PENDING"
+readonly XRAY_SCOPED_SHA256="e537ca9b4dfd0a147a8e9dbf7fc6c99220d5750e362b7ea1d27c4d2e8dffd2f2"
 readonly OFFICIAL_INSTALLER_URL="https://github.com/XTLS/Xray-install/raw/main/install-release.sh"
-readonly XRAY_RELEASE_API="https://api.github.com/repos/XTLS/Xray-core/releases/latest"
 readonly XRAY_RELEASE_BASE="https://github.com/XTLS/Xray-core/releases/download"
 readonly SCRIPT_DOWNLOAD_URL="${XRAYCTL_SCRIPT_URL:-https://raw.githubusercontent.com/QiuXiaoye1112/xrayctl/main/dist/xrayctl}"
 readonly JQ_VERSION="1.8.2"
@@ -974,13 +973,23 @@ install_packages() {
 }
 
 acquire_lock() {
+  local retries=0
+  case ${1-} in install|internal-script-update) retries=15 ;; esac
   mkdir -p "$(dirname "$LOCK_FILE")"
   if command_exists flock; then
     exec 9>"$LOCK_FILE"
-    flock -n 9 || die "另一个 xrayctl 操作正在运行。"
+    until flock -n 9; do
+      ((retries > 0)) || die "另一个 xrayctl 操作正在运行。"
+      retries=$((retries-1))
+      sleep 1
+    done
   else
     local lock_dir="${LOCK_FILE}.d"
-    mkdir "$lock_dir" 2>/dev/null || die "另一个 xrayctl 操作正在运行。"
+    until mkdir "$lock_dir" 2>/dev/null; do
+      ((retries > 0)) || die "另一个 xrayctl 操作正在运行。"
+      retries=$((retries-1))
+      sleep 1
+    done
     trap 'rmdir "'"$lock_dir"'" 2>/dev/null || true' EXIT HUP INT TERM
   fi
   XRAYCTL_MANAGEMENT_LOCK_HELD=1
@@ -990,7 +999,7 @@ ensure_runtime_dependencies() {
   require_root "$@"
   platform_require_supported
   install_packages curl jq openssl
-  acquire_lock
+  acquire_lock "${1-}"
 }
 
 ensure_system_context() {
@@ -7905,13 +7914,8 @@ install_xray_core_openrc() {
   local requested=${1-} version asset base archive digest expected actual work
   install_packages unzip
   asset=$(xray_release_asset)
-  if [[ -n $requested ]]; then
-    version="v${requested#v}"
-  else
-    version=$(curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
-      --connect-timeout 15 --max-time 60 "$XRAY_RELEASE_API" | jq -r '.tag_name // empty')
-    [[ $version == v* ]] || die "无法获取 Xray 最新版本。"
-  fi
+  requested=${requested:-$XRAY_CORE_PINNED_VERSION}
+  version="v${requested#v}"
   base="${XRAY_RELEASE_BASE}/${version}"
   work=$(mktemp -d "$(runtime_tmp_dir)/xrayctl-openrc.XXXXXX")
   archive="${work}/${asset}"

@@ -28,6 +28,12 @@ traffic_user_has_clients
 printf '%s\n' '{"inbounds":[{"tag":"legacy-anon","protocol":"socks","settings":{"auth":"noauth"}}]}' >"$tmp/no-auth-only.json"
 if CONFIG_FILE="$tmp/no-auth-only.json" traffic_user_has_clients; then exit 1; fi
 chosen=''
+(
+  traffic_scoped_accounts() { return 0; }
+  prompt_client_label chosen socks '新用户名' '' '' socks <<< $'socks-one\nhttp-one\n' >"$tmp/scoped-prompt.log" 2>&1
+  [[ $chosen == http-one ]]
+  grep -Fq '警告 · 此用户名已存在' "$tmp/scoped-prompt.log"
+)
 prompt_client_label chosen socks '新用户名' '' '' socks <<< $'http-one\nunique-name\n' >"$tmp/duplicate-prompt.log" 2>&1
 [[ $chosen == unique-name ]]
 grep -Fq '警告 · 此用户名已存在' "$tmp/duplicate-prompt.log"

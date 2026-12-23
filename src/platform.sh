@@ -419,13 +419,23 @@ install_packages() {
 }
 
 acquire_lock() {
+  local retries=0
+  case ${1-} in install|internal-script-update) retries=15 ;; esac
   mkdir -p "$(dirname "$LOCK_FILE")"
   if command_exists flock; then
     exec 9>"$LOCK_FILE"
-    flock -n 9 || die "另一个 xrayctl 操作正在运行。"
+    until flock -n 9; do
+      ((retries > 0)) || die "另一个 xrayctl 操作正在运行。"
+      retries=$((retries-1))
+      sleep 1
+    done
   else
     local lock_dir="${LOCK_FILE}.d"
-    mkdir "$lock_dir" 2>/dev/null || die "另一个 xrayctl 操作正在运行。"
+    until mkdir "$lock_dir" 2>/dev/null; do
+      ((retries > 0)) || die "另一个 xrayctl 操作正在运行。"
+      retries=$((retries-1))
+      sleep 1
+    done
     trap 'rmdir "'"$lock_dir"'" 2>/dev/null || true' EXIT HUP INT TERM
   fi
   XRAYCTL_MANAGEMENT_LOCK_HELD=1
@@ -435,7 +445,7 @@ ensure_runtime_dependencies() {
   require_root "$@"
   platform_require_supported
   install_packages curl jq openssl
-  acquire_lock
+  acquire_lock "${1-}"
 }
 
 ensure_system_context() {
