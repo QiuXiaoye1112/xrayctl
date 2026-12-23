@@ -2,7 +2,7 @@
 
 `xrayctl` 是一个同时支持 systemd 与 Alpine/OpenRC 的 Xray 管理工具。开发源码按领域保存在 `src/`，发布时构建为单文件 `dist/xrayctl`。交互界面按“先看对象、再直接操作”设计；每次生产配置变更都会先创建 candidate，执行 JSON/Xray 校验，再联合提交 config 与 metadata，服务重启失败时一起回滚。
 
-当前版本：`1.0`
+当前版本：`1.1`
 
 > Alpine/OpenRC 平台差异由 `platform.sh` 统一处理。参见 [Alpine/OpenRC 说明](alpine/README.md)。
 
@@ -28,7 +28,7 @@
 - 配置校验、systemd/OpenRC 服务与日志管理
 - VLESS、SS2022、认证 SOCKS5/HTTP 用户可分别查看流量并设置月度额度；超额后只限制对应入站中的账号，到期或手动重置后恢复
 - 新装时自动配置用户统计并启动每分钟采集。新用户默认不限量，可在「流量限制」中按用户设置额度和重置时间。
-- SOCKS5/HTTP 账号用户名必须在所有入站中唯一；同名账号的 Xray 计数无法按入站拆分，检测到冲突时会暂停这些账号的独立累计和封禁
+- Linux x86_64 默认支持不同入站使用相同的 SOCKS5/HTTP 用户名，分别计量、限流和清零。同一入站的用户名仍须唯一。
 - 无认证 SOCKS5/HTTP 没有可识别的用户，无法按用户统计和限流。
 - 配置校验失败时显示 Xray 核心的原始错误，便于准确定位问题
 - BBR 环境检测和开启/关闭
@@ -108,7 +108,13 @@ Alpine Linux（以 root 运行）：
 wget -qO- https://raw.githubusercontent.com/QiuXiaoye1112/xrayctl/main/alpine/install.sh | sh
 ```
 
-首次运行安装器会安装管理命令和 Xray 核心；已有安装再次运行时只更新管理脚本，保留正在运行的核心。运行 `xrayctl` 进入菜单，或使用 `xrayctl install [版本]` 安装或修复核心。bootstrap 下载的是仓库 main 分支的发行文件；本地修改发布到该分支后上述远程命令才会生效。
+首次运行安装器会安装管理命令和 Xray 核心；Linux x86_64 已有安装再次运行时会校验并切换到配套核心，正在运行的 Xray 首次切换时会短暂重启。相同版本重复更新不会重启核心。运行 `xrayctl` 进入菜单，或使用 `xrayctl install [版本]` 安装或修复核心。bootstrap 下载的是仓库 main 分支的发行文件；本地修改发布到该分支后上述远程命令才会生效。
+
+### 配套核心
+
+[Linux amd64 核心和校验文件](https://github.com/QiuXiaoye1112/xrayctl/releases/tag/xray-scoped-v26.12.22-r1) 适用于 systemd 和 Alpine/OpenRC。安装前管理脚本会核对内置 SHA-256、功能标识和现有配置。启动失败会尝试恢复旧核心。切换后请使用原安装命令更新，直接覆盖为官方核心会导致重名用户失去独立计数。
+
+维护时使用 `scripts/build-scoped-xray.sh` 中固定的 Xray 源码提交和 `patches/xr-account.patch`。推送新的 `xray-scoped-v*` 标签会触发 GitHub Actions 编译、实测和发布。验证发布包后再更新 `src/core.sh` 的 URL、版本和摘要，并运行 `XRAYCTL_BUILD_COMMIT=release bash scripts/build.sh`。
 
 ## 常用命令
 
@@ -165,7 +171,7 @@ xrayctl obfs uninstall --yes     # 卸载 xrayctl 托管的 HTTP 混淆组件
 xrayctl help
 ```
 
-用户统计通过监听在 `127.0.0.1` 的 Xray StatsService 读取上下行载荷。显示用量和额度按（上传 + 下载）× 2 估算服务器两段链路，不包含协议开销和重传。VLESS 和 SS2022 使用脚本生成的唯一统计邮箱，SOCKS5/HTTP 使用账号名。跨入站同名账号会暂停独立累计和封禁，请先重命名。已有安装首次启用统计时可能需要重启 Xray。
+用户统计通过监听在 `127.0.0.1` 的 Xray StatsService 读取上下行载荷。显示用量和额度按（上传 + 下载）× 2 估算服务器两段链路，不包含协议开销和重传。VLESS 和 SS2022 使用脚本生成的唯一统计邮箱，配套核心使用入站标签和 SOCKS5/HTTP 用户名分别计数。用户名、密码和分享链接保持不变。历史上已合并的流量无法追溯拆分。使用官方核心的其他架构仍要求账号全局唯一，遇到重名时暂停相关账号的独立累计和封禁。已有安装首次启用统计时可能需要重启 Xray。
 
 修改用户额度保留当前已用量，取消额度不删除用户，手动清零保留额度配置。用户超额时在现有路由前插入仅匹配该用户与入站的黑洞规则；规则保存在 Xray 配置中。当前应用和恢复这些规则需要通过配置事务重启 Xray，可能短暂中断其他连接。采集按现有定时周期执行，不是精确的字节级硬限额，实际使用可能超过额度。Xray 重启前未采集的用户流量无法追回；API 失败时保留上次用户累计和封禁状态。
 

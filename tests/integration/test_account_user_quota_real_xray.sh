@@ -33,8 +33,8 @@ jq -n --slurpfile socks "$root/tests/fixtures/protocols/socks.json" --slurpfile 
   .inbounds[1].listen="127.0.0.1" | .inbounds[1].port=$httpport
 ' >"$test_root/builder-check.json"
 "$bin" run -test -config "$test_root/builder-check.json" >"$test_root/builder-check.log" 2>&1 || { cat "$test_root/builder-check.log" >&2; exit 1; }
-http_user=http-one
-if traffic_scoped_accounts; then http_user=socks-one; fi
+http_user="http-one"
+if traffic_scoped_accounts; then http_user="socks-one"; fi
 jq -n --arg http_user "$http_user" --argjson socks "$socks" --argjson http "$http" '{
   log:{loglevel:"warning"},
   inbounds:[

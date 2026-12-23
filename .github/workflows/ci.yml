@@ -182,3 +182,38 @@ jobs:
             XRAYCTL_REAL_XRAY_BIN="$xray_dir/xray" bash tests/integration/test_user_outbound_real_xray.sh
             XRAYCTL_REAL_XRAY_BIN="$xray_dir/xray" XRAYCTL_TEST_OPENRC=1 bash tests/integration/test_openrc_user_quota.sh
           '
+
+  bootstrap:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upgrade official core on systemd and check repeat install
+        env:
+          URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/dist/xrayctl
+        run: |
+          sudo env XRAYCTL_SCRIPT_URL="$URL" bash install.sh 26.6.27
+          sudo systemctl is-active xray
+          sudo env XRAYCTL_SCRIPT_URL="$URL" bash install.sh
+          sudo systemctl is-active xray
+          /usr/local/bin/xray version | grep xctl-scoped-v1
+          pid=$(systemctl show -p MainPID --value xray)
+          sudo env XRAYCTL_SCRIPT_URL="$URL" bash install.sh
+          test "$pid" = "$(systemctl show -p MainPID --value xray)"
+      - name: Fresh install on Alpine and check repeat install
+        env:
+          URL: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/dist/xrayctl
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo -e XRAYCTL_ALPINE_SCRIPT_URL="$URL" alpine:3.22 sh -ec '
+            apk add --no-cache openrc jq coreutils
+            mkdir -p /run/openrc
+            touch /run/openrc/softlevel
+            openrc default
+            sh alpine/install.sh
+            rc-service xray status
+            xray version | grep xctl-scoped-v1
+            pid=$(cat /run/xray.pid)
+            sh alpine/install.sh
+            test "$pid" = "$(cat /run/xray.pid)"
+            rc-service xray status'
