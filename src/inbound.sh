@@ -703,6 +703,8 @@ client_label_exists() {
 
 client_account_identity_exists_globally() {
   local label=$1 except_tag=${2-} except_label=${3-}
+  # Same-inbound duplicates are checked separately by client_label_exists.
+  if traffic_scoped_accounts; then return 1; fi
   [[ -r $CONFIG_FILE ]] || return 1
   jq -e --arg user_label "$label" --arg exceptTag "$except_tag" --arg exceptLabel "$except_label" '
     [.inbounds[]? as $inbound | select($inbound.protocol=="socks" or $inbound.protocol=="http") |

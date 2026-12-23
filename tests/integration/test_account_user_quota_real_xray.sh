@@ -33,13 +33,19 @@ jq -n --slurpfile socks "$root/tests/fixtures/protocols/socks.json" --slurpfile 
   .inbounds[1].listen="127.0.0.1" | .inbounds[1].port=$httpport
 ' >"$test_root/builder-check.json"
 "$bin" run -test -config "$test_root/builder-check.json" >"$test_root/builder-check.log" 2>&1 || { cat "$test_root/builder-check.log" >&2; exit 1; }
-jq -n --argjson socks "$socks" --argjson http "$http" '{
+http_user=http-one
+if traffic_scoped_accounts; then http_user=socks-one; fi
+jq -n --arg http_user "$http_user" --argjson socks "$socks" --argjson http "$http" '{
   log:{loglevel:"warning"},
   inbounds:[
     {tag:"socks-in",listen:"127.0.0.1",port:$socks,protocol:"socks",settings:{auth:"password",accounts:[{user:"socks-one",pass:"socks-pass"},{user:"socks-two",pass:"second-pass"}] }},
-    {tag:"http-in",listen:"127.0.0.1",port:$http,protocol:"http",settings:{accounts:[{user:"http-one",pass:"http-pass"}]}}
+    {tag:"http-in",listen:"127.0.0.1",port:$http,protocol:"http",settings:{accounts:[{user:$http_user,pass:"http-pass"}]}}
   ],outbounds:[{tag:"direct",protocol:"freedom"}],routing:{rules:[]}
 }' >"$test_root/input.json"
+if traffic_scoped_accounts; then
+  jq --argjson port "$((base+4))" '.inbounds += [(.inbounds[0] | .tag="socks-extra" | .port=$port | .settings.accounts |= .[:1])]' "$test_root/input.json" >"$test_root/extra.json"
+  mv "$test_root/extra.json" "$test_root/input.json"
+fi
 traffic_user_prepare_config "$test_root/input.json" "$CONFIG_FILE" "127.0.0.1:$api"
 printf '%s\n' '{"schema":4,"inbounds":{},"certificates":{},"managedResources":{},"migrations":{}}' >"$META_FILE"
 traffic_default_json | jq '.enabled=true' >"$TRAFFIC_FILE"
@@ -80,15 +86,30 @@ request_http() {
   curl -fsS --noproxy '' --max-time 5 --proxy "http://127.0.0.1:$http" --proxy-user "$1" "http://127.0.0.1:$target/"
 }
 fetch_blocked_socks() { curl -fsS --noproxy '' --max-time 3 --proxy-user socks-one:socks-pass --socks5-hostname "127.0.0.1:$socks" "http://127.0.0.1:$target/"; }
-fetch_blocked_http() { curl -fsS --noproxy '' --max-time 3 --proxy "http://127.0.0.1:$http" --proxy-user http-one:http-pass "http://127.0.0.1:$target/"; }
+fetch_blocked_http() { curl -fsS --noproxy '' --max-time 3 --proxy "http://127.0.0.1:$http" --proxy-user "${http_user}:http-pass" "http://127.0.0.1:$target/"; }
 
 # Exercise both credentials first and prove StatsService reports independent
 # username counters. They are not VLESS email fields in the inbound JSON.
 respond; [[ $(request_socks socks-one:socks-pass) == hello ]]; wait "$listener_pid" || true; listener_pid=''
 respond; [[ $(request_socks socks-two:second-pass) == hello ]]; wait "$listener_pid" || true; listener_pid=''
-respond; [[ $(request_http http-one:http-pass) == hello ]]; wait "$listener_pid" || true; listener_pid=''
+respond; [[ $(request_http "${http_user}:http-pass") == hello ]]; wait "$listener_pid" || true; listener_pid=''
+if traffic_scoped_accounts; then
+  respond; [[ $(socks=$((base+4)) request_socks socks-one:socks-pass) == hello ]]; wait "$listener_pid" || true; listener_pid=''
+fi
 stats=$(traffic_user_read_samples "127.0.0.1:$api")
-jq -e '."socks-one".uplink>0 and ."socks-one".downlink>0 and ."socks-two".uplink>0 and ."http-one".uplink>0' <<<"$stats" >/dev/null
+inventory=$(traffic_user_inventory_json)
+stat_key() { jq -er --arg tag "$1" --arg id "$2" '.[] | select(.tag==$tag and .id==$id and (.ambiguous|not)) | .statID // .id' <<<"$inventory"; }
+s1=$(stat_key socks-in socks-one)
+s2=$(stat_key socks-in socks-two)
+h1=$(stat_key http-in "$http_user")
+[[ $s1 != "$h1" ]]
+jq -e --arg a "$s1" --arg b "$s2" --arg c "$h1" '.[$a].uplink>0 and .[$a].downlink>0 and .[$b].uplink>0 and .[$c].uplink>0' <<<"$stats" >/dev/null
+
+if traffic_scoped_accounts; then
+  extra=$(stat_key socks-extra socks-one)
+  [[ $extra != "$s1" && $extra != "$h1" ]]
+  jq -e --arg key "$extra" '.[$key].uplink>0 and .[$key].downlink>0' <<<"$stats" >/dev/null
+fi
 
 traffic_user_limit_set socks-in socks-two 100 15 12:00
 traffic_user_limit_set socks-in socks-one 0.00000001 1 00:00
@@ -99,26 +120,35 @@ traffic_user_collect_serialized
 traffic_user_reconcile
 id_socks=$(traffic_user_id socks-in socks-one)
 jq -e --arg id "$id_socks" '.inbounds["socks-in"].users[$id].limit.usedBytes>.inbounds["socks-in"].users[$id].limit.quotaBytes' "$TRAFFIC_FILE" >/dev/null
-jq -e --arg id "$id_socks" '[.routing.rules[]|select(.ruleTag==("xrayctl-user-limit:"+$id) and .inboundTag==["socks-in"] and .user==[$id])]|length==1' "$CONFIG_FILE" >/dev/null
+jq -e --arg id "$id_socks" --arg key "$s1" '[.routing.rules[]|select(.ruleTag==("xrayctl-user-limit:"+$key) and .inboundTag==["socks-in"] and .user==[$id])]|length==1' "$CONFIG_FILE" >/dev/null
 respond
 blocked_response=$(fetch_blocked_socks 2>/dev/null || true)
 if [[ $blocked_response == hello ]]; then printf 'not ok - exhausted SOCKS user was not blocked\n' >&2; exit 1; fi
 kill "$listener_pid" 2>/dev/null || true; wait "$listener_pid" 2>/dev/null || true; listener_pid=''
 respond; [[ $(request_socks socks-two:second-pass) == hello ]]; wait "$listener_pid" || true; listener_pid=''
-respond; [[ $(request_http http-one:http-pass) == hello ]]; wait "$listener_pid" || true; listener_pid=''
+respond; [[ $(request_http "${http_user}:http-pass") == hello ]]; wait "$listener_pid" || true; listener_pid=''
 
-traffic_user_limit_set http-in http-one 0.00000001 1 00:00
+traffic_user_limit_set http-in "$http_user" 0.00000001 1 00:00
 respond
-[[ $(request_http http-one:http-pass) == hello ]]
+[[ $(request_http "${http_user}:http-pass") == hello ]]
 wait "$listener_pid" || true; listener_pid=''
 traffic_user_collect_serialized
 traffic_user_reconcile
-id_http=$(traffic_user_id http-in http-one)
-jq -e --arg id "$id_http" '[.routing.rules[]|select(.ruleTag==("xrayctl-user-limit:"+$id) and .inboundTag==["http-in"] and .user==[$id])]|length==1' "$CONFIG_FILE" >/dev/null
+id_http=$(traffic_user_id http-in "$http_user")
+jq -e --arg id "$id_http" --arg key "$h1" '[.routing.rules[]|select(.ruleTag==("xrayctl-user-limit:"+$key) and .inboundTag==["http-in"] and .user==[$id])]|length==1' "$CONFIG_FILE" >/dev/null
 respond
 blocked_response=$(fetch_blocked_http 2>/dev/null || true)
 if [[ $blocked_response == hello ]]; then printf 'not ok - exhausted HTTP user was not blocked\n' >&2; exit 1; fi
 kill "$listener_pid" 2>/dev/null || true; wait "$listener_pid" 2>/dev/null || true; listener_pid=''
 respond; [[ $(request_socks socks-two:second-pass) == hello ]]; wait "$listener_pid" || true; listener_pid=''
-jq -e --arg socks_id "$id_socks" --arg http_id "$id_http" '([.routing.rules[]|select(.ruleTag==("xrayctl-user-limit:"+$socks_id))]|length)==1 and ([.routing.rules[]|select(.ruleTag==("xrayctl-user-limit:"+$http_id))]|length)==1' "$CONFIG_FILE" >/dev/null
+jq -e --arg socks_id "$s1" --arg http_id "$h1" '([.routing.rules[]|select(.ruleTag==("xrayctl-user-limit:"+$socks_id))]|length)==1 and ([.routing.rules[]|select(.ruleTag==("xrayctl-user-limit:"+$http_id))]|length)==1' "$CONFIG_FILE" >/dev/null
+if traffic_scoped_accounts; then
+  respond; [[ $(socks=$((base+4)) request_socks socks-one:socks-pass) == hello ]]; wait "$listener_pid" || true; listener_pid=''
+  traffic_user_reset socks-in socks-one 1
+  respond; [[ $(request_socks socks-one:socks-pass) == hello ]]; wait "$listener_pid" || true; listener_pid=''
+  jq -e '.inbounds["socks-in"].users["socks-one"].limit.usedBytes==0 and
+    (.inbounds["http-in"].users["socks-one"].limit | .usedBytes>=.quotaBytes) and
+    .inbounds["socks-extra"].users["socks-one"].uplinkBytes>0' "$TRAFFIC_FILE" >/dev/null
+  jq -e '[.routing.rules[] | select(.outboundTag=="xrayctl-user-deny") | .inboundTag] == [["http-in"]]' "$CONFIG_FILE" >/dev/null
+fi
 printf 'ok - real Xray authenticated SOCKS/HTTP stats, independent quotas and isolated bans\n'

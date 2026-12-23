@@ -35,9 +35,14 @@ traffic_user_has_clients() {
 # VLESS and SS2022 use private xrayctl-generated emails; HTTP/SOCKS use the actual
 # account username as that email. The same name on two accounts is ambiguous
 # because the core aggregates both counters globally.
+traffic_scoped_accounts() {
+  [[ -x $XRAY_BIN ]] && [[ $("$XRAY_BIN" version 2>/dev/null) == *" xctl-scoped-v1 "* ]]
+}
+
 traffic_user_inventory_json() {
-  local file=${1:-$CONFIG_FILE}
-  jq -c \
+  local file=${1:-$CONFIG_FILE} scoped=false
+  if traffic_scoped_accounts; then scoped=true; fi
+  jq -c --argjson scoped "$scoped" \
     --arg ss2022Method "$SS2022_METHOD" "$TRAFFIC_EMAIL_CLIENTS_JQ"'
     [ .inbounds[]? as $inbound |
       if ($inbound | email_client_inbound) then
@@ -53,10 +58,12 @@ traffic_user_inventory_json() {
         select((.user|type)=="string" and (.user|length)>0 and (.pass|type)=="string" and (.pass|length)>0) |
         {tag:$inbound.tag,id:.user,label:.user,protocol:"http"}
       else empty end
-    ] as $clients |
-    (reduce $clients[].id as $id ({}; .[$id] += 1)) as $counts |
+    ] | map(if $scoped and (.protocol=="http" or .protocol=="socks") then
+      .statID=("xctl:"+(.tag|@base64)+":"+(.id|@base64))
+    else . end) as $clients |
+    (reduce ($clients[] | .statID // .id) as $id ({}; .[$id] += 1)) as $counts |
     [$clients[] as $client | $client + {
-      ambiguous:($counts[$client.id]>1)
+      ambiguous:($counts[($client.statID // $client.id)]>1)
     }]
   ' "$file"
 }
@@ -292,7 +299,7 @@ traffic_user_update_samples() {
     # A manually renamed inbound can be recognized by the stable, globally
     # unique identity. Move its user state before calculating deltas.
     reduce $inventory[] as $client (. ;
-      if $client.ambiguous or .inbounds[$client.tag].users[$client.id] != null then . else
+      if $client.statID != null or $client.ambiguous or .inbounds[$client.tag].users[$client.id] != null then . else
         [.inbounds | to_entries[] | select(.key != $client.tag and .value.users[$client.id] != null) | .key] as $oldTags |
         if ($oldTags|length)==1 then
           .inbounds[$client.tag].users[$client.id]=.inbounds[$oldTags[0]].users[$client.id] |
@@ -310,7 +317,7 @@ traffic_user_update_samples() {
       .inbounds[$client.tag].users= (.inbounds[$client.tag].users // {}) |
       .inbounds[$client.tag].users[$client.id] = ((.inbounds[$client.tag].users[$client.id] // {}) + {label:$client.label}) |
       .inbounds[$client.tag].users[$client.id] |= (. as $user |
-        ($samples[$client.id] // {}) as $sample |
+        ($samples[($client.statID // $client.id)] // {}) as $sample |
         if $client.ambiguous then
           .samplingBlocked=true |
           if $sample.uplink != null or $sample.downlink != null then
@@ -318,7 +325,7 @@ traffic_user_update_samples() {
           else . end
         else
         (($user.last.epoch // "") == $epoch) as $same |
-        ($user.samplingBlocked == true) as $blocked |
+        ($user.samplingBlocked == true and ($same or $client.statID == null)) as $blocked |
         (if $same then ($user.last.uplink // 0) else 0 end) as $oldUp |
         (if $same then ($user.last.downlink // 0) else 0 end) as $oldDown |
         (if $blocked or $sample.uplink == null then 0 elif $same and $sample.uplink >= $oldUp then $sample.uplink-$oldUp else $sample.uplink end) as $up |
@@ -446,7 +453,7 @@ traffic_user_build_limit_config() {
     [ $inventory[] | select(.ambiguous|not) | .tag as $tag | .id as $id |
       $s.inbounds[$tag].users[$id].limit as $limit |
       select($limit.enabled==true and ($limit.quotaBytes // 0)>0 and ($limit.usedBytes // 0)>=($limit.quotaBytes // 0)) |
-      {type:"field",ruleTag:("xrayctl-user-limit:"+$id),inboundTag:[$tag],user:[$id],outboundTag:"xrayctl-user-deny"}
+      {type:"field",ruleTag:("xrayctl-user-limit:"+(.statID // $id)),inboundTag:[$tag],user:[$id],outboundTag:"xrayctl-user-deny"}
     ] as $rules |
     .routing=(.routing // {rules:[]}) |
     .routing.rules=($rules + [(.routing.rules // [])[] | select((.ruleTag // "" | startswith("xrayctl-user-limit:"))|not)]) |
