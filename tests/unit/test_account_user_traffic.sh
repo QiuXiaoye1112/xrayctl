@@ -108,7 +108,12 @@ ensure_runtime_dependencies() { :; }
 require_xray_installed() { :; }
 ensure_config() { :; }
 inbound_require_supported_configuration() { :; }
-state_apply_candidate_file() { cp "$1" "$CONFIG_FILE"; rm -f "$1"; }
+state_apply_candidate_file() {
+  cp "$1" "$CONFIG_FILE"; rm -f "$1"
+  if [[ $2 == state_commit_user_template_identity ]]; then
+    _state_migrate_renamed_traffic _state_build_user_template_identity "${@:3}"
+  fi
+}
 rename_client socks socks-one socks-renamed
 jq -e '
   .inbounds[]|select(.tag=="socks")|.settings.accounts[0].user=="socks-renamed"

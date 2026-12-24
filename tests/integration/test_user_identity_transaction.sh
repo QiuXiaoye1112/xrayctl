@@ -31,3 +31,27 @@ jq -e '.inbounds[0].tag=="renamed"' "$CONFIG_FILE" >/dev/null
 jq -e --arg id "$id" '.inbounds.renamed.users[$id].uplinkBytes==42 and .inbounds.rollback==null' "$TRAFFIC_FILE" >/dev/null
 jq -e '.inbounds.renamed.host=="example.com" and .inbounds.rollback==null' "$META_FILE" >/dev/null
 printf 'ok - inbound rename migrates user state under lock and rolls back on failure\n'
+
+# A failed account migration must not leave the new login live without its quota.
+ensure_runtime_dependencies() { :; }
+require_xray_installed() { :; }
+jq -n --slurpfile sock "$root/tests/fixtures/protocols/socks.json" --slurpfile http "$root/tests/fixtures/protocols/http.json" '
+  {inbounds:[($sock[0]|.tag="s"),($http[0]|.tag="h"|.port=8080)],
+   outbounds:[{tag:"direct",protocol:"freedom"}],routing:{rules:[]}} |
+  .inbounds[].settings |= (.accounts[0].user="alice" | .users=.accounts)
+' >"$TEST_ROOT/input.json"
+traffic_user_prepare_config "$TEST_ROOT/input.json" "$CONFIG_FILE" '127.0.0.1:32401'
+traffic_default_json | jq '.inbounds.s.users.alice={label:"alice",uplinkBytes:101,downlinkBytes:202,limit:{enabled:true,quotaBytes:1074,usedBytes:606}} |
+  .inbounds.h.users.alice={label:"alice",uplinkBytes:51,downlinkBytes:62}' >"$TRAFFIC_FILE"
+cp "$TRAFFIC_FILE" "$TEST_ROOT/before"
+(
+  traffic_write_file() { touch "$TEST_ROOT/injected"; return 1; }
+  if rename_client s alice carol; then exit 1; fi
+  [[ -f $TEST_ROOT/injected ]]
+)
+cmp "$TEST_ROOT/before" "$TRAFFIC_FILE"
+jq -e 'all(.inbounds[]; .settings.accounts[0].user=="alice")' "$CONFIG_FILE" >/dev/null
+rename_client s alice carol
+jq -e '.inbounds.s.users.alice==null and .inbounds.s.users.carol.limit.usedBytes==606 and
+  .inbounds.s.users.carol.limit.quotaBytes==1074 and .inbounds.h.users.alice.uplinkBytes==51' "$TRAFFIC_FILE" >/dev/null
+printf 'ok - account rename rolls back on write failure and preserves scoped quota on retry\n'

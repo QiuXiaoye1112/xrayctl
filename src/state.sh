@@ -407,6 +407,16 @@ _state_resolve_user_template_bindings() {
   ' "${2:--}"
 }
 
+_state_migrate_renamed_traffic() {
+  case $1 in
+    _state_build_inbound_meta_rename) traffic_rename_records_locked "$2" "$3" ;;
+    _state_build_user_template_identity)
+      if [[ ${5-} == socks || ${5-} == http ]]; then
+        traffic_user_rename_client_record_locked "$2" "$3" "$4"
+      fi ;;
+  esac
+}
+
 state_commit() {
   trap '' HUP PIPE
   local candidate=$1 meta_mutator=${2-} old_active=0 traffic_locked=0
@@ -546,10 +556,10 @@ state_commit() {
     ui_step_done ok "服务未运行，无需重启"
   fi
 
-  # Moving a managed inbound's records must happen before the timer can sample
-  # its new tag, otherwise the same counters could receive two baselines.
-  if [[ $meta_mutator == _state_build_inbound_meta_rename && ${TRAFFIC_LOCK_HELD:-0} == 1 ]] && ! traffic_rename_records_locked "$1" "$2"; then
-    error "流量记录迁移失败，正在回滚入站重命名。"
+  # Keep rollback snapshots until the account or inbound and its usage
+  # have moved together. The caller may already hold the traffic lock.
+  if [[ ${TRAFFIC_LOCK_HELD:-0} == 1 ]] && ! _state_migrate_renamed_traffic "$meta_mutator" "$@"; then
+    error "流量记录迁移失败，正在回滚重命名。"
     _state_restore_snapshot "$config_snapshot" "$meta_snapshot" || true
     ((old_active == 0)) || restart_service || true
     ((traffic_locked == 0)) || traffic_lock_release
@@ -750,7 +760,7 @@ _state_build_user_template_identity() {
 }
 
 state_commit_user_template_identity() {
-  state_commit "$1" _state_build_user_template_identity "$2" "$3" "$4"
+  state_commit "$1" _state_build_user_template_identity "$2" "$3" "$4" "${5-}"
 }
 
 

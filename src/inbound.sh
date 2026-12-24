@@ -945,16 +945,9 @@ rename_client() {
       return 1
     fi
   fi
-  if ! XRAYCTL_QUIET_CONFIG_APPLIED=1 state_apply_candidate_file "$tmp" state_commit_user_template_identity "$tag" "${old_identity:-$old_label}" "${new_identity:-$new_label}"; then
+  if ! XRAYCTL_QUIET_CONFIG_APPLIED=1 state_apply_candidate_file "$tmp" state_commit_user_template_identity "$tag" "${old_identity:-$old_label}" "${new_identity:-$new_label}" "$protocol"; then
     ((lock_owned == 0)) || traffic_lock_release
     return 1
-  fi
-  if [[ ($protocol == socks || $protocol == http) && -f $TRAFFIC_FILE ]]; then
-    traffic_user_rename_client_record_locked "$tag" "$old_label" "$new_label" || {
-      ((lock_owned == 0)) || traffic_lock_release
-      warn "账号已重命名，但历史流量记录迁移失败，请检查 traffic.json。"
-      return 1
-    }
   fi
   ((lock_owned == 0)) || traffic_lock_release
   info "用户已重命名：${old_label} -> ${new_label}"
