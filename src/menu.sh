@@ -813,7 +813,7 @@ traffic_user_menu() {
   local XRAYCTL_UI_CRUMB="首页 › 流量限制 › ${tag}"
   while true; do
     inventory=$(traffic_user_inventory_json "$CONFIG_FILE") || return 1
-    IFS=$'\t' read -r period_start _ < <(traffic_period_bounds "$(traffic_now)") || return 1
+    IFS=$'\t' read -r period_start _ < <(traffic_period_bounds "$(traffic_now)" 1 00:00:00) || return 1
     # Keep config order and carry the original label through selection.
     rows=$(jq -r --arg tag "$tag" --arg period "$period_start" --slurpfile state "$TRAFFIC_FILE" '
       ($state[0].inbounds[$tag].users // {}) as $users |
@@ -849,7 +849,7 @@ traffic_user_menu() {
         fi
         printf '状态：%s\n' "$status"
       else
-        printf '流量：%s / ∞\n重置周期：无\n状态：正常\n' "$cycle_size"
+        printf '流量：%s / ∞\n重置：每月 1 日 00:00\n状态：正常\n' "$cycle_size"
       fi
       _ui_put "$_ANSI_DIM" "$rule"; printf '\n'
     done <<<"$rows"

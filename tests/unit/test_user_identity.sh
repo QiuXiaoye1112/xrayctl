@@ -146,7 +146,7 @@ user_display=$(traffic_users_show "")
   grep -Fxq '用户：bob' "$tmp/user-menu"
   grep -Fq '1) alice' "$tmp/user-menu"
   grep -Fq '2) bob' "$tmp/user-menu"
-  grep -Fq '重置周期：无' "$tmp/user-menu"
+  grep -Fq '重置：每月 1 日 00:00' "$tmp/user-menu"
   grep -Fq $'traffic_user_limit_set\ta\tbob' "$tmp/menu-actions"
   : >"$tmp/menu-actions"
   printf '2\n' >"$tmp/menu-input"
@@ -184,6 +184,16 @@ cp "$TRAFFIC_FILE" "$tmp/before-limit-edit"
   traffic_user_limit_set a alice 100 15 18:30
   jq -e --arg id "$id_a" '(has("limitsEnabled")|not) and .inbounds.a.users[$id].limit.usedBytes==10 and .inbounds.a.users[$id].limit.anchorDay==15 and .inbounds.a.users[$id].limit.anchorTime=="18:30:00"' "$TRAFFIC_FILE" >/dev/null
   traffic_user_limit_remove a alice
+  # A legacy inbound schedule must not change the calendar month for users.
+  jq '.period={day:15,time:"18:30:00"}' "$TRAFFIC_FILE" >"$tmp/legacy-period"
+  cp "$tmp/legacy-period" "$TRAFFIC_FILE"
+  [[ $(traffic_users_show a) == *'10 B / ∞'* ]]
+  jq --arg id "$id_a" '.inbounds.a.users[$id].cycles={"2026-02-15 18:30:00":10}' "$TRAFFIC_FILE" >"$tmp/legacy-cycle"
+  cp "$tmp/legacy-cycle" "$TRAFFIC_FILE"
+  XRAYCTL_TRAFFIC_NOW='2026-02-28 23:59:59' traffic_user_update_samples '{}' month-test
+  jq -e --arg id "$id_a" '.inbounds.a.users[$id].cycles=={"2026-02-01 00:00:00":10}' "$TRAFFIC_FILE" >/dev/null
+  XRAYCTL_TRAFFIC_NOW='2026-03-01 00:00:00' traffic_user_update_samples '{}' month-test
+  jq -e --arg id "$id_a" '.inbounds.a.users[$id].cycles=={"2026-03-01 00:00:00":0}' "$TRAFFIC_FILE" >/dev/null
   jq -e --arg id "$id_a" '.inbounds.a.users[$id].limit==null and .inbounds.a.users[$id].label=="alice"' "$TRAFFIC_FILE" >/dev/null
 )
 # A quota edit or removal without a routing change must not read the API.

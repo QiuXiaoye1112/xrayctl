@@ -274,7 +274,7 @@ traffic_user_rolled_limits_json() {
 traffic_user_update_samples() {
   local samples=$1 epoch=$2 now period_start inventory active_tags rolled tmp
   now=$(traffic_now)
-  period_start=$(traffic_period_start "$now") || return 1
+  period_start=$(traffic_period_start "$now" 1 00:00:00) || return 1
   inventory=$(traffic_user_inventory_json "$CONFIG_FILE") || return 1
   active_tags=$(jq -c --arg ss2022Method "$SS2022_METHOD" "$TRAFFIC_EMAIL_CLIENTS_JQ"'
     [.inbounds[]? | select(email_client_inbound or .protocol=="socks" or .protocol=="http") | .tag]
@@ -331,8 +331,9 @@ traffic_user_update_samples() {
         (if $blocked or $sample.uplink == null then 0 elif $same and $sample.uplink >= $oldUp then $sample.uplink-$oldUp else $sample.uplink end) as $up |
         (if $blocked or $sample.downlink == null then 0 elif $same and $sample.downlink >= $oldDown then $sample.downlink-$oldDown else $sample.downlink end) as $down |
         .uplinkBytes=((.uplinkBytes // 0)+$up) | .downlinkBytes=((.downlinkBytes // 0)+$down) |
-        .cycles=((.cycles // {}) | with_entries(select(.key==$periodStart))) |
-        .cycles[$periodStart]=((.cycles[$periodStart] // 0)+2*$up+2*$down) |
+        # Preserve a legacy cycle that started during this calendar month.
+        ([.cycles // {} | to_entries[] | select(.key[:7]==$periodStart[:7]) | .value] | add // 0) as $month |
+        .cycles={($periodStart):($month+2*$up+2*$down)} |
         if .limit.enabled==true then .limit.usedBytes=((.limit.usedBytes // 0)+2*$up+2*$down) else . end |
         .accountingMultiplier=2 |
         .last={epoch:$epoch,uplink:($sample.uplink // $oldUp),downlink:($sample.downlink // $oldDown)} |
@@ -750,7 +751,7 @@ traffic_users_show() {
     info "用户流量统计尚未配置。"
     return 0
   fi
-  IFS=$'\t' read -r period_start _ < <(traffic_period_bounds "$(traffic_now)")
+  IFS=$'\t' read -r period_start _ < <(traffic_period_bounds "$(traffic_now)" 1 00:00:00)
   inventory=$(traffic_user_inventory_json "$CONFIG_FILE") || return 1
   traffic_user_managed_config && user_state='已配置' || user_state='未配置'
   local cell_used cell_limit cell_cycle
