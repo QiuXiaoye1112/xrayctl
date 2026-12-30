@@ -61,3 +61,22 @@ func TestEditDefaultPeriodMenu(t *testing.T) {
 		}
 	}
 }
+
+func TestTrafficHeaderOrder(t *testing.T) {
+	a, out, _ := newTestApp(t)
+	doc := traffic.DefaultTrafficJSON()
+	doc["userLastCollectedAt"] = "2026-12-30 20:51:12"
+	doc["period"] = map[string]any{"configured": true, "day": 15, "time": "08:00:00"}
+	if err := a.Traffic.WriteTrafficAtomic(doc); err != nil {
+		t.Fatal(err)
+	}
+	a.Term.In = strings.NewReader("0\n")
+	a.TrafficLimitMenu()
+	lines := strings.Split(out.String(), "\n")
+	for i, line := range lines {
+		if strings.Contains(line, "上次用户流量采集") && i+1 < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[i+1]), "默认重置时间") && strings.HasSuffix(lines[i+1], "每月 15 日 08:00") {
+			return
+		}
+	}
+	t.Fatal(out.String())
+}

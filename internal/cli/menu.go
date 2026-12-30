@@ -1190,11 +1190,11 @@ func (a *App) TrafficLimitMenu() {
 			a.Term.Warn("流量刷新未完成：" + refreshErr)
 		}
 		if doc, err := jsonx.ReadObject(a.Paths.TrafficFile); err == nil {
-			day, clock := traffic.DefaultPeriod(doc)
-			a.Term.KV("默认重置时间", fmt.Sprintf("每月 %d 日 %s（服务器本地时间）", day, clock[:5]), 16)
 			if last := jsonx.String(doc, "userLastCollectedAt"); last != "" {
 				a.Term.KV("上次用户流量采集", last, 16)
 			}
+			day, clock := traffic.DefaultPeriod(doc)
+			a.Term.KV("默认重置时间", fmt.Sprintf("每月 %d 日 %s", day, clock[:5]), 16)
 		}
 		_ = a.Traffic.ShowUsersBody("")
 		a.Term.MenuGroup("配额管理")
