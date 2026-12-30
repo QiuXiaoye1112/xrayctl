@@ -1,0 +1,303 @@
+diff --git a/infra/conf/xctl_fallback.go b/infra/conf/xctl_fallback.go
+new file mode 100644
+index 0000000..3a84c3b
+--- /dev/null
++++ b/infra/conf/xctl_fallback.go
+@@ -0,0 +1,93 @@
++package conf
++
++import (
++	"encoding/json"
++	"net/netip"
++	"strings"
++
++	"github.com/xtls/xray-core/app/router"
++	"github.com/xtls/xray-core/common/errors"
++	"github.com/xtls/xray-core/proxy/freedom"
++	"google.golang.org/protobuf/proto"
++)
++
++// Only the two plain freedom outbounds and adjacent rules created by
++// xrayctl are eligible. Never attach fallback to a shared IPv6 outbound:
++// another domain can have a different IPv4 or deliberately have none.
++func localSource(o OutboundDetourConfig, ipv4 bool) (netip.Addr, bool) {
++	if o.Protocol != "freedom" || o.SendThrough == nil || o.ProxySettings != nil ||
++		o.StreamSetting != nil || o.MuxSettings != nil || o.Settings == nil || o.TargetStrategy != "" {
++		return netip.Addr{}, false
++	}
++	var settings map[string]string
++	if json.Unmarshal(*o.Settings, &settings) != nil || len(settings) != 1 ||
++		(ipv4 && settings["domainStrategy"] != "ForceIPv4") ||
++		(!ipv4 && settings["domainStrategy"] != "UseIP") {
++		return netip.Addr{}, false
++	}
++	ip, err := netip.ParseAddr(*o.SendThrough)
++	return ip, err == nil && ip.Is4() == ipv4 && !ip.Is4In6() && !ip.IsUnspecified() && !ip.IsMulticast()
++}
++
++func (c *Config) bindLocalPairs(r *router.Config) ([]OutboundDetourConfig, error) {
++	byTag := make(map[string]OutboundDetourConfig)
++	for _, o := range c.OutboundConfigs {
++		byTag[o.Tag] = o
++	}
++	var extra []OutboundDetourConfig
++	made := make(map[string]bool)
++	for i := 1; i < len(r.Rule); i++ {
++		v6, base := r.Rule[i-1], r.Rule[i]
++		if v6.RuleTag != "xrayctl-v6:"+base.RuleTag || len(base.Domain) == 0 ||
++			!(strings.HasPrefix(base.RuleTag, "xrayctl-domain:") || strings.HasPrefix(base.RuleTag, "xrayctl-user-domain:")) {
++			continue
++		}
++		// A custom rule with different domain, inbound, user or network
++		// must never inherit another rule's permission to use IPv4.
++		if len(v6.Ip) == 0 || len(base.Ip) != 0 {
++			continue
++		}
++		same := proto.Clone(v6).(*router.RoutingRule)
++		same.Ip = nil
++		same.RuleTag = base.RuleTag
++		same.TargetTag = base.TargetTag
++		if !proto.Equal(same, base) {
++			continue
++		}
++		four, six := byTag[base.GetTag()], byTag[v6.GetTag()]
++		if four.Prefer6 == "" || four.Prefer6 != six.Tag || !strings.HasPrefix(four.Tag, "local-prefer6-") {
++			continue
++		}
++		ip, ok := localSource(four, true)
++		if !ok {
++			continue
++		}
++		if _, ok := localSource(six, false); !ok {
++			continue
++		}
++		tag := "xctl-tcp:" + four.Tag
++		if _, ok := byTag[tag]; ok {
++			return nil, errors.New("reserved fallback tag conflict: ", tag)
++		}
++		if !made[tag] {
++			six.Tag = tag
++			six.fallbackIP = ip.AsSlice()
++			extra = append(extra, six)
++			made[tag] = true
++		}
++		v6.TargetTag = &router.RoutingRule_Tag{Tag: tag}
++	}
++	return extra, nil
++}
++
++func setLocalFallback(msg proto.Message, ip []byte) error {
++	if len(ip) == 0 {
++		return nil
++	}
++	f, ok := msg.(*freedom.Config)
++	if !ok {
++		return errors.New("invalid local fallback outbound")
++	}
++	f.XctlFallbackIpv4 = ip
++	return nil
++}
+diff --git a/infra/conf/xray.go b/infra/conf/xray.go
+index c8ff162..4d9557b 100644
+--- a/infra/conf/xray.go
++++ b/infra/conf/xray.go
+@@ -210,6 +210,8 @@ func (c *InboundDetourConfig) Build() (*core.InboundHandlerConfig, error) {
+ }
+ 
+ type OutboundDetourConfig struct {
++	Prefer6        string `json:"xrayctlPrefer6"`
++	fallbackIP     []byte
+ 	Protocol       string           `json:"protocol"`
+ 	SendThrough    *string          `json:"sendThrough"`
+ 	Tag            string           `json:"tag"`
+@@ -327,6 +329,9 @@ func (c *OutboundDetourConfig) Build() (*core.OutboundHandlerConfig, error) {
+ 	if err != nil {
+ 		return nil, errors.New("failed to build outbound handler for protocol ", c.Protocol).Base(err)
+ 	}
++	if err := setLocalFallback(ts, c.fallbackIP); err != nil {
++		return nil, err
++	}
+ 
+ 	return &core.OutboundHandlerConfig{
+ 		SenderSettings: serial.ToTypedMessage(senderSettings),
+@@ -521,11 +526,16 @@ func (c *Config) Build() (*core.Config, error) {
+ 	// so that other modules could print log during initiating
+ 	config.App = append([]*serial.TypedMessage{logConfMsg}, config.App...)
+ 
++	var localPairs []OutboundDetourConfig
+ 	if c.RouterConfig != nil {
+ 		routerConfig, err := c.RouterConfig.Build()
+ 		if err != nil {
+ 			return nil, errors.New("failed to build routing configuration").Base(err)
+ 		}
++		localPairs, err = c.bindLocalPairs(routerConfig)
++		if err != nil {
++			return nil, err
++		}
+ 		config.App = append(config.App, serial.ToTypedMessage(routerConfig))
+ 	}
+ 
+@@ -618,6 +628,7 @@ func (c *Config) Build() (*core.Config, error) {
+ 		outbounds = append(outbounds, c.OutboundConfigs...)
+ 	}
+ 
++	outbounds = append(outbounds, localPairs...)
+ 	for _, rawOutboundConfig := range outbounds {
+ 		oc, err := rawOutboundConfig.Build()
+ 		if err != nil {
+diff --git a/proxy/freedom/config.pb.go b/proxy/freedom/config.pb.go
+index 9e58587..e341347 100644
+--- a/proxy/freedom/config.pb.go
++++ b/proxy/freedom/config.pb.go
+@@ -436,6 +436,7 @@ type Config struct {
+ 	ProxyProtocol       uint32                  `protobuf:"varint,6,opt,name=proxy_protocol,json=proxyProtocol,proto3" json:"proxy_protocol,omitempty"`
+ 	Noises              []*Noise                `protobuf:"bytes,7,rep,name=noises,proto3" json:"noises,omitempty"`
+ 	FinalRules          []*FinalRuleConfig      `protobuf:"bytes,8,rep,name=final_rules,json=finalRules,proto3" json:"final_rules,omitempty"`
++	XctlFallbackIpv4    []byte                  `protobuf:"bytes,9,opt,name=xctl_fallback_ipv4,json=xctlFallbackIpv4,proto3" json:"xctl_fallback_ipv4,omitempty"`
+ 	unknownFields       protoimpl.UnknownFields
+ 	sizeCache           protoimpl.SizeCache
+ }
+@@ -519,6 +520,13 @@ func (x *Config) GetFinalRules() []*FinalRuleConfig {
+ 	return nil
+ }
+ 
++func (x *Config) GetXctlFallbackIpv4() []byte {
++	if x != nil {
++		return x.XctlFallbackIpv4
++	}
++	return nil
++}
++
+ var File_proxy_freedom_config_proto protoreflect.FileDescriptor
+ 
+ const file_proxy_freedom_config_proto_rawDesc = "" +
+@@ -556,7 +564,7 @@ const file_proxy_freedom_config_proto_rawDesc = "" +
+ 	"\tport_list\x18\x03 \x01(\v2\x19.xray.common.net.PortListR\bportList\x12+\n" +
+ 	"\x02ip\x18\x04 \x03(\v2\x1b.xray.common.geodata.IPRuleR\x02ip\x12:\n" +
+ 	"\vblock_delay\x18\x05 \x01(\v2\x19.xray.proxy.freedom.RangeR\n" +
+-	"blockDelay\"\xaf\x03\n" +
++	"blockDelay\"\xdd\x03\n" +
+ 	"\x06Config\x12P\n" +
+ 	"\x0fdomain_strategy\x18\x01 \x01(\x0e2'.xray.transport.internet.DomainStrategyR\x0edomainStrategy\x12Z\n" +
+ 	"\x14destination_override\x18\x03 \x01(\v2'.xray.proxy.freedom.DestinationOverrideR\x13destinationOverride\x12\x1d\n" +
+@@ -566,7 +574,8 @@ const file_proxy_freedom_config_proto_rawDesc = "" +
+ 	"\x0eproxy_protocol\x18\x06 \x01(\rR\rproxyProtocol\x121\n" +
+ 	"\x06noises\x18\a \x03(\v2\x19.xray.proxy.freedom.NoiseR\x06noises\x12D\n" +
+ 	"\vfinal_rules\x18\b \x03(\v2#.xray.proxy.freedom.FinalRuleConfigR\n" +
+-	"finalRules*\"\n" +
++	"finalRules\x12,\n" +
++	"\x12xctl_fallback_ipv4\x18\t \x01(\fR\x10xctlFallbackIpv4*\"\n" +
+ 	"\n" +
+ 	"RuleAction\x12\t\n" +
+ 	"\x05Allow\x10\x00\x12\t\n" +
+diff --git a/proxy/freedom/config.proto b/proxy/freedom/config.proto
+index bd27584..c916e39 100644
+--- a/proxy/freedom/config.proto
++++ b/proxy/freedom/config.proto
+@@ -62,4 +62,5 @@ message Config {
+   uint32 proxy_protocol = 6;
+   repeated Noise noises = 7;
+   repeated FinalRuleConfig final_rules = 8;
++  bytes xctl_fallback_ipv4 = 9;
+ }
+diff --git a/proxy/freedom/freedom.go b/proxy/freedom/freedom.go
+index 9cdce38..e0ccc9c 100644
+--- a/proxy/freedom/freedom.go
++++ b/proxy/freedom/freedom.go
+@@ -296,7 +296,7 @@ func (h *Handler) Process(ctx context.Context, link *transport.Link, dialer inte
+ 	var blockedDest *net.Destination
+ 	var blockedRule *FinalRule
+ 	firstResolve := true
+-	err := retry.ExponentialBackoff(5, 100).On(func() error {
++	normalDial := func() error {
+ 		dialDest := destination
+ 		if h.config.DomainStrategy.HasStrategy() && dialDest.Address.Family().IsDomain() {
+ 			strategy := h.config.DomainStrategy
+@@ -356,7 +356,13 @@ func (h *Handler) Process(ctx context.Context, link *transport.Link, dialer inte
+ 
+ 		conn = rawConn
+ 		return nil
+-	})
++	}
++	var err error
++	if destination.Network == net.Network_TCP && destination.Address.Family().IsDomain() && outGateway != nil && outGateway.Family().IsIPv6() && len(h.config.XctlFallbackIpv4) == 4 {
++		conn, err = h.dialLocalPair(ctx, destination, ob, defaultRule, dialer)
++	} else {
++		err = retry.ExponentialBackoff(5, 100).On(normalDial)
++	}
+ 	if err != nil {
+ 		return errors.New("failed to open connection to ", destination).Base(err)
+ 	}
+diff --git a/proxy/freedom/xctl_fallback.go b/proxy/freedom/xctl_fallback.go
+new file mode 100644
+index 0000000..8df67b1
+--- /dev/null
++++ b/proxy/freedom/xctl_fallback.go
+@@ -0,0 +1,67 @@
++package freedom
++
++import (
++	"context"
++	"time"
++
++	"github.com/xtls/xray-core/common/errors"
++	"github.com/xtls/xray-core/common/net"
++	"github.com/xtls/xray-core/common/session"
++	"github.com/xtls/xray-core/transport/internet"
++	"github.com/xtls/xray-core/transport/internet/stat"
++)
++
++// Only retry the TCP handshake. No application bytes have been sent yet.
++// Each connection has a private session.Outbound. Never modify a handler
++// or the shared sender settings, and never dial an unresolved hostname.
++func (h *Handler) dialLocalPair(ctx context.Context, dest net.Destination, ob *session.Outbound, rule *FinalRule, dialer internet.Dialer) (stat.Connection, error) {
++	var last error = errors.New("no matching address")
++	for _, src := range []net.Address{ob.Gateway, net.IPAddress(h.config.XctlFallbackIpv4)} {
++		if err := ctx.Err(); err != nil {
++			return nil, err
++		}
++		v6 := src.Family().IsIPv6()
++		strategy := internet.DomainStrategy_FORCE_IP4
++		if v6 {
++			strategy = internet.DomainStrategy_FORCE_IP6
++		}
++		ips, err := internet.LookupForIP(dest.Address.Domain(), strategy, src)
++		if err != nil {
++			last = err
++			continue
++		}
++		ob.Gateway = src
++		// Share a two-second handshake budget across all AAAA answers.
++		// A refusal immediately releases the remaining time to the next IP.
++		until := time.Now().Add(2 * time.Second)
++		for i, ip := range ips {
++			if err := ctx.Err(); err != nil {
++				return nil, err
++			}
++			addr := net.IPAddress(ip)
++			if addr == nil || addr.Family() != src.Family() {
++				continue
++			}
++			if h.applyFinalRules(dest.Network, addr, dest.Port, rule) == RuleAction_Block {
++				return nil, errors.New("local pair target blocked by final rule")
++			}
++			target := dest
++			target.Address = addr
++			attempt := ctx
++			cancel := func() {}
++			if v6 {
++				attempt, cancel = context.WithTimeout(ctx, time.Until(until)/time.Duration(len(ips)-i))
++			}
++			conn, err := dialer.Dial(attempt, target)
++			cancel()
++			if err == nil {
++				return conn, nil
++			}
++			last = err
++			if v6 && i == len(ips)-1 {
++				errors.LogInfoInner(ctx, err, "IPv6 TCP dial failed, trying bound IPv4")
++			}
++		}
++	}
++	return nil, errors.New("all bound TCP addresses failed").Base(last)
++}

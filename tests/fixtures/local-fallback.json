@@ -1,0 +1,137 @@
+{
+  "log": {
+    "loglevel": "info"
+  },
+  "dns": {
+    "hosts": {
+      "dual.test": [
+        "::1",
+        "127.0.0.1"
+      ],
+      "second.test": [
+        "::1",
+        "127.0.0.1"
+      ],
+      "strict.test": [
+        "::1",
+        "127.0.0.1"
+      ],
+      "only4.test": "127.0.0.1",
+      "noa.test": "::1"
+    }
+  },
+  "inbounds": [
+    {
+      "tag": "in",
+      "listen": "127.0.0.1",
+      "port": 25723,
+      "protocol": "socks",
+      "settings": {
+        "auth": "noauth"
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "direct",
+      "protocol": "freedom"
+    },
+    {
+      "tag": "local---1",
+      "protocol": "freedom",
+      "sendThrough": "::1",
+      "settings": {
+        "domainStrategy": "UseIP"
+      }
+    },
+    {
+      "tag": "local-prefer6---1-via-127.0.0.2",
+      "protocol": "freedom",
+      "sendThrough": "127.0.0.2",
+      "settings": {
+        "domainStrategy": "ForceIPv4"
+      },
+      "xrayctlPrefer6": "local---1"
+    },
+    {
+      "tag": "local-prefer6---1-via-127.0.0.3",
+      "protocol": "freedom",
+      "settings": {
+        "domainStrategy": "ForceIPv4"
+      },
+      "xrayctlPrefer6": "local---1",
+      "sendThrough": "127.0.0.3"
+    }
+  ],
+  "routing": {
+    "rules": [
+      {
+        "type": "field",
+        "inboundTag": [
+          "in"
+        ],
+        "domain": [
+          "full:dual.test",
+          "full:only4.test",
+          "full:noa.test"
+        ],
+        "outboundTag": "local---1",
+        "ruleTag": "xrayctl-v6:xrayctl-domain:demo",
+        "ip": [
+          "::/0"
+        ]
+      },
+      {
+        "type": "field",
+        "inboundTag": [
+          "in"
+        ],
+        "domain": [
+          "full:dual.test",
+          "full:only4.test",
+          "full:noa.test"
+        ],
+        "outboundTag": "local-prefer6---1-via-127.0.0.2",
+        "ruleTag": "xrayctl-domain:demo"
+      },
+      {
+        "type": "field",
+        "inboundTag": [
+          "in"
+        ],
+        "domain": [
+          "full:second.test"
+        ],
+        "outboundTag": "local---1",
+        "ruleTag": "xrayctl-v6:xrayctl-domain:2",
+        "ip": [
+          "::/0"
+        ]
+      },
+      {
+        "type": "field",
+        "inboundTag": [
+          "in"
+        ],
+        "domain": [
+          "full:second.test"
+        ],
+        "outboundTag": "local-prefer6---1-via-127.0.0.3",
+        "ruleTag": "xrayctl-domain:2"
+      },
+      {
+        "type": "field",
+        "inboundTag": [
+          "in"
+        ],
+        "domain": [
+          "full:strict.test"
+        ],
+        "outboundTag": "local---1",
+        "ruleTag": "xrayctl-domain:strict"
+      }
+    ],
+    "domainStrategy": "IPOnDemand"
+  },
+  "xrayctlPreviousStrategy": null
+}
