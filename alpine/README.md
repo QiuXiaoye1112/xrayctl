@@ -1,6 +1,6 @@
 # Alpine Linux
 
-以 root 身份安装 `xrayctl` Go 静态二进制（无需 `bash` 或 `jq`）和 Xray 核心：
+仅支持 AMD64。以 root 身份安装 `xrayctl` Go 静态二进制（无需 `bash` 或 `jq`）和 Xray 核心：
 
 ```sh
 wget -qO- https://raw.githubusercontent.com/QiuXiaoye1112/xrayctl/main/alpine/install.sh | sh

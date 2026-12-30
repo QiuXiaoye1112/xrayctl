@@ -1,6 +1,6 @@
 # xrayctl
 
-Go 静态单二进制 Xray Linux CLI 管理工具（`CGO_ENABLED=0`），支持 systemd 与 Alpine/OpenRC（`amd64` / `arm64` / `armv7`）。每次配置变更先校验再原子提交，重启失败自动回滚。
+Go 静态单二进制 Xray Linux CLI 管理工具（`CGO_ENABLED=0`），支持 systemd 与 Alpine/OpenRC（仅 Linux AMD64）。每次配置变更先校验再原子提交，重启失败自动回滚。
 
 当前版本：`1.0` · Alpine 说明见 [alpine/README.md](alpine/README.md)
 

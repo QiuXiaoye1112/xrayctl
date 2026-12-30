@@ -34,6 +34,6 @@ jobs:
           go mod vendor -o "$src/vendor"
           (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/xrayctl-$version.zip" "xrayctl-$version")
           cd dist
-          sha256sum xrayctl-linux-amd64 xrayctl-linux-arm64 xrayctl-linux-armv7 "xrayctl-$version.zip" >SHA256SUMS
+          sha256sum xrayctl-linux-amd64 "xrayctl-$version.zip" >SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "xrayctl $version" --notes-file "../.github/releases/$GITHUB_REF_NAME.md" \
-            xrayctl-linux-amd64 xrayctl-linux-arm64 xrayctl-linux-armv7 "xrayctl-$version.zip" SHA256SUMS
+            xrayctl-linux-amd64 "xrayctl-$version.zip" SHA256SUMS

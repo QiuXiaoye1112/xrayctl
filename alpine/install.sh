@@ -17,14 +17,10 @@ if [ ! -r /etc/os-release ] || ! grep -q '^ID=alpine$' /etc/os-release; then
 fi
 command -v apk >/dev/null 2>&1 || die "未找到 apk。"
 
-detect_arch() {
-  case "$(uname -m)" in
-    x86_64|amd64) printf 'amd64' ;;
-    aarch64|arm64) printf 'arm64' ;;
-    armv7l|armv7) printf 'armv7' ;;
-    *) die "不支持的 CPU 架构：$(uname -m)" ;;
-  esac
-}
+case "$(uname -m)" in
+  x86_64|amd64) asset=xrayctl-linux-amd64 ;;
+  *) die "仅支持 Linux AMD64。" ;;
+esac
 
 is_xrayctl_file() {
   target_file=$1
@@ -45,8 +41,6 @@ info "正在准备运行环境。"
 apk add --no-cache curl ca-certificates unzip iproute2
 update-ca-certificates >/dev/null 2>&1 || true
 
-arch=$(detect_arch)
-asset="xrayctl-linux-${arch}"
 tmp_base="${XRAYCTL_TMP_DIR:-/var/tmp}"
 mkdir -p "$tmp_base" || die "无法创建引导安装临时目录。"
 temp_dir=$(mktemp -d "$tmp_base/xrayctl-alpine-bootstrap.XXXXXX")

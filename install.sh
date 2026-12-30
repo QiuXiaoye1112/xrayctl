@@ -15,14 +15,10 @@ die() { printf '\n错误 · %s\n' "$*" >&2; exit 1; }
 command -v curl >/dev/null 2>&1 || die "缺少 curl，请先安装 curl。"
 command -v install >/dev/null 2>&1 || die "缺少 install 命令（通常由 coreutils 提供）。"
 
-detect_arch() {
-  case "$(uname -m)" in
-    x86_64|amd64) printf 'amd64' ;;
-    aarch64|arm64) printf 'arm64' ;;
-    armv7l|armv7) printf 'armv7' ;;
-    *) die "不支持的 CPU 架构：$(uname -m)" ;;
-  esac
-}
+case "$(uname -m)" in
+  x86_64|amd64) asset=xrayctl-linux-amd64 ;;
+  *) die "仅支持 Linux AMD64。" ;;
+esac
 
 is_xrayctl_file() {
   local path=$1
@@ -43,8 +39,6 @@ bootstrap_tmp_dir() {
   mkdir -p "$base" && mktemp -d "$base/xrayctl-bootstrap.XXXXXX"
 }
 
-arch=$(detect_arch)
-asset="xrayctl-linux-${arch}"
 temp_dir=$(bootstrap_tmp_dir) || die "无法创建引导安装临时目录。"
 staged=""
 cleanup() { rm -rf "$temp_dir"; [ -z "$staged" ] || rm -f "$staged"; }

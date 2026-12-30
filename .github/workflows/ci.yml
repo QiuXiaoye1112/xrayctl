@@ -44,14 +44,12 @@ jobs:
             exit 1
           fi
           python3 tests/integration/test_local_fallback.py "$XRAYCTL_REAL_XRAY_BIN" tests/fixtures/local-fallback.json
-      - name: Cross-compile static binaries
+      - name: Check Linux AMD64 binary
         run: |
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/xrayctl-amd64 ./cmd/xrayctl
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o /tmp/xrayctl-arm64 ./cmd/xrayctl
-          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -o /tmp/xrayctl-armv7 ./cmd/xrayctl
           /tmp/xrayctl-amd64 version | diff -u tests/fixtures/cli/version.txt -
           /tmp/xrayctl-amd64 help | diff -u tests/fixtures/cli/help.txt -
-          rm -f /tmp/xrayctl-amd64 /tmp/xrayctl-arm64 /tmp/xrayctl-armv7
+          rm -f /tmp/xrayctl-amd64
       - name: Check installer and build script syntax
         run: |
           bash -n install.sh

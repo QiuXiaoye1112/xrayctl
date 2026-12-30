@@ -424,17 +424,7 @@ start_pre() {
 }
 
 func (m *Manager) installXrayCoreOpenRC(requested string) error {
-	var asset string
-	switch runtime.GOARCH {
-	case "amd64":
-		asset = "Xray-linux-64.zip"
-	case "arm64":
-		asset = "Xray-linux-arm64-v8a.zip"
-	case "arm":
-		asset = "Xray-linux-arm32-v7a.zip"
-	default:
-		return fmt.Errorf("暂不支持此架构：%s", runtime.GOARCH)
-	}
+	const asset = "Xray-linux-64.zip"
 	if requested == "" {
 		requested = config.XrayCorePinnedVersion
 	}
@@ -513,6 +503,9 @@ func (m *Manager) hasGeoAssets() bool {
 
 // InstallOrUpdateXray installs or repairs Xray core, configures stats, and starts services.
 func (m *Manager) InstallOrUpdateXray(version string) error {
+	if !m.scopedCoreSupported() {
+		return errors.New("仅支持 Linux AMD64。")
+	}
 	if version == "" {
 		version = config.XrayCorePinnedVersion
 	}
