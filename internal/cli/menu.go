@@ -1194,7 +1194,7 @@ func (a *App) TrafficLimitMenu() {
 				a.Term.KV("上次用户流量采集", last, 16)
 			}
 			day, clock := traffic.DefaultPeriod(doc)
-			a.Term.KV("默认重置时间", fmt.Sprintf("每月 %d 日 %s", day, clock[:5]), 16)
+			a.Term.KV("默认每月重置时间", fmt.Sprintf("每月 %d 日 %s", day, clock[:5]), 16)
 		}
 		_ = a.Traffic.ShowUsersBody("")
 		a.Term.MenuGroup("配额管理")
