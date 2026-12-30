@@ -65,18 +65,29 @@ func TestEditDefaultPeriodMenu(t *testing.T) {
 func TestTrafficHeaderOrder(t *testing.T) {
 	a, out, _ := newTestApp(t)
 	doc := traffic.DefaultTrafficJSON()
+	a.Paths.TrafficNow = "2027-01-02 00:00:00"
 	doc["userLastCollectedAt"] = "2026-12-30 20:51:12"
+	const start = "2026-12-15 08:00:00"
+	doc["inbounds"] = map[string]any{
+		"ss": map[string]any{"users": map[string]any{
+			"Ethan": map[string]any{"cycles": map[string]any{start: 100, "2026-11-15 08:00:00": 500}},
+			"alice": map[string]any{"cycles": map[string]any{start: 25}, "limit": map[string]any{"enabled": true, "usedBytes": 300}},
+		}},
+		"vless": map[string]any{"users": map[string]any{
+			"Ethan": map[string]any{"cycles": map[string]any{start: 50}},
+		}},
+	}
 	doc["period"] = map[string]any{"configured": true, "day": 15, "time": "08:00:00"}
 	if err := a.Traffic.WriteTrafficAtomic(doc); err != nil {
 		t.Fatal(err)
 	}
 	a.Term.In = strings.NewReader("0\n")
 	a.TrafficLimitMenu()
-	lines := strings.Split(out.String(), "\n")
-	for i, line := range lines {
-		if strings.Contains(line, "上次用户流量采集") && i+1 < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[i+1]), "默认每月重置时间") && strings.HasSuffix(lines[i+1], "每月 15 日 08:00") {
-			return
-		}
+	want := "上次用户流量采集  2026-12-30 20:51:12\n  默认每月重置时间  每月 15 日 08:00\n  本周期总流量      175 B"
+	if !strings.Contains(out.String(), want) {
+		t.Fatal(out.String())
 	}
-	t.Fatal(out.String())
+	if got := traffic.PeriodTotal(doc, "2027-01-15 08:00:00"); got != 0 {
+		t.Fatalf("total after reset = %d", got)
+	}
 }

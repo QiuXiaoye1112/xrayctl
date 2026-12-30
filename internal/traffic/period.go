@@ -117,3 +117,19 @@ func (m *Manager) resetSchedule(oldDay int, oldTime, resetDayStr, resetTime stri
 	}
 	return resetDay, clock.Format("15:04:05"), nil
 }
+
+// PeriodTotal sums recorded user traffic across inbounds for the default
+// cycle. Personal quota counters can cover different billing periods.
+func PeriodTotal(doc map[string]any, now string) int64 {
+	start := defaultStart(doc, now)
+	var total int64
+	for _, raw := range jsonx.Map(doc, "inbounds") {
+		inb, _ := raw.(map[string]any)
+		for _, record := range jsonx.Map(inb, "users") {
+			user, _ := record.(map[string]any)
+			used, _ := jsonx.Int64(jsonx.Map(user, "cycles"), start)
+			total += used
+		}
+	}
+	return total
+}
