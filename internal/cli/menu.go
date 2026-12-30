@@ -1362,9 +1362,9 @@ func (a *App) ServiceMenu() {
 		a.Term.ClearScreen()
 		a.Term.Page("服务管理")
 		a.Term.CardOpen("运行环境")
+		a.Term.CardKV("Xray 核心", a.Service.XrayVersionSummary(), 12)
 		a.Term.CardKV("服务状态", a.Term.StateBadge(a.Service.ServiceStateSummary()), 12)
 		a.Term.CardKV("开机自启", a.Term.StateBadge(a.Service.StartupStateSummary()), 12)
-		a.Term.CardKV("Xray 核心", a.Service.XrayVersionSummary(), 12)
 		for _, ext := range a.Ext.All() {
 			for _, row := range ext.StatusCardRows() {
 				a.Term.CardKV(row.Key, row.Value, 12)
@@ -1378,11 +1378,10 @@ func (a *App) ServiceMenu() {
 		a.Term.MenuItem(3, "开关开机自启")
 		a.Term.MenuGroup("诊断与内核")
 		a.Term.MenuItem(4, "查看日志")
-		a.Term.MenuItem(5, "安装 Xray")
-		a.Term.MenuItem(6, "BBR启用/关闭")
-		a.Term.MenuItem(7, "HTTP 混淆 (simple-obfs)")
+		a.Term.MenuItem(5, "BBR启用/关闭")
+		a.Term.MenuItem(6, "HTTP 混淆 (simple-obfs)")
 		a.Term.MenuFooter("返回")
-		choice, ok := a.readMenuChoice(7)
+		choice, ok := a.readMenuChoice(6)
 		if !ok || choice == 0 {
 			return
 		}
@@ -1417,10 +1416,8 @@ func (a *App) ServiceMenu() {
 		case 4:
 			a.runMenuAction(func() error { return a.Service.ShowLogs(100) })
 		case 5:
-			a.runMenuAction(func() error { return a.Service.InstallOrUpdateXray("") })
-		case 6:
 			a.runMenuAction(a.Service.ManageBBR)
-		case 7:
+		case 6:
 			a.ObfsMenu()
 		}
 	}

@@ -175,12 +175,15 @@ func TestServiceMenuSingleBadgeAndNoDuplicateHeadings(t *testing.T) {
 		app.Term.In = strings.NewReader("0\n")
 		app.ServiceMenu()
 		svcOut := out.String()
-		for _, label := range []string{"4) 查看日志", "5) 安装 Xray", "6) BBR启用/关闭", "7) HTTP 混淆"} {
+		if core := strings.Index(svcOut, "Xray 核心"); core < 0 || core > strings.Index(svcOut, "服务状态") || core > strings.Index(svcOut, "开机自启") {
+			t.Fatalf("core version should be first: %s", svcOut)
+		}
+		for _, label := range []string{"4) 查看日志", "5) BBR启用/关闭", "6) HTTP 混淆"} {
 			if !strings.Contains(svcOut, label) {
 				t.Fatalf("missing %q in service menu: %s", label, svcOut)
 			}
 		}
-		for _, removed := range []string{"管理面板", "网页面板"} {
+		for _, removed := range []string{"管理面板", "网页面板", "安装 Xray", "7) HTTP 混淆"} {
 			if strings.Contains(svcOut, removed) {
 				t.Fatalf("unexpected %q in service menu: %s", removed, svcOut)
 			}

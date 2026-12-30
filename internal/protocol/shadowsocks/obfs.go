@@ -591,7 +591,7 @@ func (m *Manager) StateSummary() string {
 	}
 	udpDown := len(m.udpEntries("")) > 0 && !m.udpServiceIsActive()
 	if active == len(tags) && !udpDown {
-		return "全部运行"
+		return "运行中"
 	}
 	if active == 0 {
 		return "已停止"

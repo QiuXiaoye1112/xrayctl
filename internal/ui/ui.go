@@ -310,7 +310,7 @@ func (t *Terminal) Badge(kind, text string) string {
 // StateBadge maps common Chinese runtime states to colored badges.
 func (t *Terminal) StateBadge(state string) string {
 	switch state {
-	case "运行中", "已启用", "全部运行":
+	case "运行中", "已启用":
 		return t.Badge("ok", state)
 	case "已停止", "异常":
 		return t.Badge("err", state)
