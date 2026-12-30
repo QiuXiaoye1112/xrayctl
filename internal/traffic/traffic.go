@@ -793,7 +793,7 @@ func (m *Manager) UpdateSamples(samples map[string]Sample, epoch string) error {
 		return err
 	}
 	now := m.Now()
-	periodStart := PeriodStart(now, 1, "00:00:00")
+	periodStart := defaultStart(doc, now)
 	inventory := m.Inventory(cfg)
 	inboundsMap := jsonx.EnsureMap(doc, "inbounds")
 
@@ -953,14 +953,7 @@ func (m *Manager) UpdateSamples(samples map[string]Sample, epoch string) error {
 		u["uplinkBytes"] = upTotal + deltaUp
 		u["downlinkBytes"] = downTotal + deltaDown
 
-		var month int64
-		for k, v := range jsonx.Map(u, "cycles") {
-			if len(k) >= 7 && len(periodStart) >= 7 && k[:7] == periodStart[:7] {
-				if n, ok := jsonx.ToInt64(v); ok {
-					month += n
-				}
-			}
-		}
+		month := cycleUsage(u, periodStart)
 		added := 2*deltaUp + 2*deltaDown
 		u["cycles"] = map[string]any{periodStart: month + added}
 		if lim := jsonx.Map(u, "limit"); lim != nil && jsonx.Bool(lim, "enabled") {
@@ -1448,12 +1441,10 @@ func (m *Manager) SetUserLimit(tag, label, quotaGB, resetDayStr, resetTime strin
 	if err != nil {
 		return err
 	}
-	now := m.Now()
 	tDoc := jsonx.ReadObjectOrEmpty(m.Paths.TrafficFile)
 	existingLim := jsonx.MapAt(tDoc, "inbounds", tag, "users", id, "limit")
 	existing := existingLim != nil && jsonx.Bool(existingLim, "enabled")
-	oldDay, _ := strconv.Atoi(now[8:10])
-	oldTime := now[11:16] + ":00"
+	oldDay, oldTime := DefaultPeriod(tDoc)
 	if existing {
 		oldDay, _ = jsonx.Int(existingLim, "anchorDay")
 		normalizeLimitClock(existingLim)
@@ -1461,45 +1452,16 @@ func (m *Manager) SetUserLimit(tag, label, quotaGB, resetDayStr, resetTime strin
 			oldTime = clock.Format("15:04:05")
 		}
 	}
-	if resetDayStr == "" && m.Term.IsTTY {
-		resetDayStr, err = m.Term.PromptValidated("每月重置日期（1-31）", strconv.Itoa(oldDay), func(v string) bool {
-			d, e := strconv.Atoi(v)
-			return e == nil && d >= 1 && d <= 31
-		}, "重置日期必须是 1-31，请重新输入。")
-		if err != nil {
-			return err
-		}
-	}
-	if resetDayStr == "" {
-		resetDayStr = strconv.Itoa(oldDay)
-	}
-	resetDay, err := strconv.Atoi(resetDayStr)
-	if err != nil || resetDay < 1 || resetDay > 31 {
-		return errors.New("重置日期无效。")
-	}
-	if resetTime == "" && m.Term.IsTTY {
-		resetTime, err = m.Term.PromptValidated("每月重置时间（HH:MM，服务器本地时间）", oldTime[:5], func(v string) bool {
-			_, e := time.Parse("15:04", v)
-			return e == nil
-		}, "重置时间格式应为 HH:MM（如 00:00），请重新输入。")
-		if err != nil {
-			return err
-		}
-	}
-	if resetTime == "" {
-		resetTime = oldTime[:5]
-	}
-	clock, err := time.Parse("15:04", resetTime)
+	resetDay, anchorTime, err := m.resetSchedule(oldDay, oldTime, resetDayStr, resetTime, m.Term.IsTTY)
 	if err != nil {
-		return errors.New("重置时间无效。")
+		return err
 	}
-	anchorTime := clock.Format("15:04:05")
 	if _, err := os.Stat(m.Paths.TrafficFile); err != nil {
 		if err := m.InitFile(); err != nil {
 			return err
 		}
 	}
-	now = m.Now()
+	now := m.Now()
 	cycleEnd, err := FirstCycleEnd(now, resetDay, anchorTime)
 	if err != nil {
 		return err
@@ -1523,7 +1485,7 @@ func (m *Manager) SetUserLimit(tag, label, quotaGB, resetDayStr, resetTime strin
 	}
 	u := jsonx.EnsureMap(jsonx.EnsureMap(jsonx.EnsureMap(jsonx.EnsureMap(doc, "inbounds"), tag), "users"), id)
 	u["label"] = label
-	monthKey := now[:7] + "-01 00:00:00"
+	monthKey := defaultStart(doc, now)
 	monthUsed, _ := jsonx.Int64(jsonx.Map(u, "cycles"), monthKey)
 	oldLim := jsonx.Map(u, "limit")
 	var newLim map[string]any
@@ -1681,7 +1643,7 @@ func (m *Manager) ShowUsersBody(filterTag string) error {
 		m.Term.Info("用户流量统计尚未配置。")
 		return nil
 	}
-	periodStart := PeriodStart(m.Now(), 1, "00:00:00")
+	periodStart := defaultStart(tDoc, m.Now())
 	inventory := m.Inventory(cfg)
 	conflicts := map[string]map[string]bool{}
 	for _, c := range inventory {

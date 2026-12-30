@@ -42,3 +42,22 @@ func TestTrafficMenuResetSchedules(t *testing.T) {
 		}
 	}
 }
+
+func TestEditDefaultPeriodMenu(t *testing.T) {
+	a, out, _ := newTestApp(t)
+	a.Paths.TrafficNow = "2026-12-30 20:51:12"
+	a.Term.IsTTY = true
+	if err := a.Store.WriteDefaultConfig(); err != nil {
+		t.Fatal(err)
+	}
+	a.Term.In = strings.NewReader("3\n32\n15\n25:00\n08:30\n\n0\n")
+	a.TrafficLimitMenu()
+	if a.Traffic.IsEnabled() {
+		t.Fatal("schedule enabled collector")
+	}
+	for _, want := range []string{"设置默认流量重置时间", "重置日期必须是", "重置时间格式应为", "每月 15 日 08:30", "2027-01-15 08:30:00"} {
+		if !strings.Contains(out.String(), want) {
+			t.Fatalf("missing %q: %s", want, out.String())
+		}
+	}
+}

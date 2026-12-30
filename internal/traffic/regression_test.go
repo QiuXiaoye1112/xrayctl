@@ -464,3 +464,53 @@ func TestAutomaticStatsSetupAndConflictingAPI(t *testing.T) {
 		t.Fatalf("setups=%d cfg=%v err=%v", setups, cfg, err)
 	}
 }
+
+func TestDefaultPeriodAccounting(t *testing.T) {
+	m, s := newTestTrafficMgr(t, "2026-02-08 12:00:00")
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := &statsRunner{pid: os.Getpid(), payload: `{"stat":[{"name":"user>>>alice>>>traffic>>>uplink","value":15}]}`}
+	m.Platform.Runner = r
+	sk, err := socks.BuildSOCKS("sk", "127.0.0.1", 1080, "alice", "secret")
+	must(err)
+	cfg, err := s.ReadConfig()
+	must(err)
+	cfg["inbounds"] = []any{sk}
+	cfg, err = m.PrepareConfig(cfg, "127.0.0.1:30001")
+	must(err)
+	must(s.WriteConfigAtomic(cfg))
+	must(m.InitFile())
+	must(m.Collect())
+	m.Term.In = strings.NewReader("31\n18:30\n1\n00:00\n")
+	must(m.EditDefaultPeriod())
+	must(m.InitFile())
+	must(m.SetUserLimit("sk", "alice", "1", "", ""))
+	check := func(start, end string, want int64) {
+		t.Helper()
+		doc, err := jsonx.ReadObject(m.Paths.TrafficFile)
+		must(err)
+		u := jsonx.MapAt(doc, "inbounds", "sk", "users", "alice")
+		lim := jsonx.Map(u, "limit")
+		used, ok := jsonx.Int64(lim, "usedBytes")
+		if !ok || used != want || jsonx.String(lim, "cycleEnd") != end || !jsonx.Equal(jsonx.Map(u, "cycles"), map[string]any{start: want}) {
+			t.Fatalf("unexpected usage at %s: %v", m.Now(), u)
+		}
+	}
+	check("2026-01-31 18:30:00", "2026-02-28 18:30:00", 30)
+	m.Paths.TrafficNow = "2026-02-28 18:29:59"
+	must(m.Collect())
+	check("2026-01-31 18:30:00", "2026-02-28 18:30:00", 30)
+	m.Paths.TrafficNow = "2026-02-28 18:30:00"
+	must(m.Collect())
+	check("2026-02-28 18:30:00", "2026-03-31 18:30:00", 0)
+	m.Paths.TrafficNow = "2026-03-01 00:00:00"
+	r.payload = `{"stat":[{"name":"user>>>alice>>>traffic>>>uplink","value":17}]}`
+	must(m.Collect())
+	check("2026-02-28 18:30:00", "2026-03-31 18:30:00", 4)
+	must(m.EditDefaultPeriod())
+	check("2026-03-01 00:00:00", "2026-03-31 18:30:00", 4)
+}

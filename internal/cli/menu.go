@@ -1190,6 +1190,8 @@ func (a *App) TrafficLimitMenu() {
 			a.Term.Warn("流量刷新未完成：" + refreshErr)
 		}
 		if doc, err := jsonx.ReadObject(a.Paths.TrafficFile); err == nil {
+			day, clock := traffic.DefaultPeriod(doc)
+			a.Term.KV("默认重置时间", fmt.Sprintf("每月 %d 日 %s（服务器本地时间）", day, clock[:5]), 16)
 			if last := jsonx.String(doc, "userLastCollectedAt"); last != "" {
 				a.Term.KV("上次用户流量采集", last, 16)
 			}
@@ -1198,8 +1200,9 @@ func (a *App) TrafficLimitMenu() {
 		a.Term.MenuGroup("配额管理")
 		a.Term.MenuItem(1, "刷新流量")
 		a.Term.MenuItem(2, "管理用户额度")
+		a.Term.MenuItem(3, "设置默认流量重置时间")
 		a.Term.MenuFooter("返回")
-		choice, ok := a.readMenuChoice(2)
+		choice, ok := a.readMenuChoice(3)
 		if !ok || choice == 0 {
 			return
 		}
@@ -1215,6 +1218,8 @@ func (a *App) TrafficLimitMenu() {
 			}
 		case 2:
 			a.TrafficUserMenu()
+		case 3:
+			a.runMenuAction(a.Traffic.EditDefaultPeriod)
 		}
 	}
 }
@@ -1262,7 +1267,8 @@ func (a *App) TrafficUserMenu() {
 			a.Term.Pause()
 			return
 		}
-		periodStart := traffic.PeriodStart(a.Traffic.Now(), 1, "00:00:00")
+		defaultDay, defaultClock := traffic.DefaultPeriod(stateDoc)
+		periodStart := traffic.PeriodStart(a.Traffic.Now(), defaultDay, defaultClock)
 		inv := a.Traffic.Inventory(cfg)
 		labelCounts := map[string]int{}
 		var tagItems []traffic.InventoryItem
@@ -1321,7 +1327,7 @@ func (a *App) TrafficUserMenu() {
 				_, _ = fmt.Fprintf(a.Term.Out, "  状态：%s\n", status)
 			} else {
 				cycleUsed, _ := jsonx.Int64(jsonx.Map(u, "cycles"), periodStart)
-				_, _ = fmt.Fprintf(a.Term.Out, "  流量：%s / ∞\n  重置：每月 1 日 00:00\n  状态：正常\n", ui.FormatBytes(cycleUsed))
+				_, _ = fmt.Fprintf(a.Term.Out, "  流量：%s / ∞\n  重置：每月 %d 日 %s\n  状态：正常\n", ui.FormatBytes(cycleUsed), defaultDay, defaultClock[:5])
 			}
 			a.Term.Rule(2)
 		}
