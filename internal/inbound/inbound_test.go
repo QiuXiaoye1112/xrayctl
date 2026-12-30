@@ -43,7 +43,7 @@ func newTestInboundMgr(t *testing.T, input string) (*Manager, *state.Store, *byt
 }
 
 func TestClientCRUDAndSS2022Guard(t *testing.T) {
-	mgr, store, _ := newTestInboundMgr(t, "bob\n\n")
+	mgr, store, _ := newTestInboundMgr(t, "张三\n\n")
 	k1, _ := shadowsocks.GenerateSS2022Key()
 	k2, _ := shadowsocks.GenerateSS2022Key()
 	ss, err := shadowsocks.BuildShadowsocks("ss1", "0.0.0.0", 18388, "alice", "tcp,udp", k1, k2)
@@ -68,17 +68,17 @@ func TestClientCRUDAndSS2022Guard(t *testing.T) {
 	if !mgr.ClientAccountIdentityExistsGlobally("alice", "other", "") {
 		t.Fatal("expected global account collision detection for alice")
 	}
-	// Add bob to ss1, rename, rotate, delete.
+	// Add 张三 to ss1, rename, rotate, delete.
 	if err := mgr.AddClient("ss1"); err != nil {
 		t.Fatalf("AddClient: %v", err)
 	}
-	if err := mgr.RenameClient("ss1", "bob", "bobby"); err != nil {
+	if err := mgr.RenameClient("ss1", "张三", "张三_01"); err != nil {
 		t.Fatalf("RenameClient: %v", err)
 	}
-	if err := mgr.RotateClientCredential("ss1", "bobby", true); err != nil {
+	if err := mgr.RotateClientCredential("ss1", "张三_01", true); err != nil {
 		t.Fatalf("RotateClientCredential: %v", err)
 	}
-	if err := mgr.DeleteClient("ss1", "bobby", true); err != nil {
+	if err := mgr.DeleteClient("ss1", "张三_01", true); err != nil {
 		t.Fatalf("DeleteClient: %v", err)
 	}
 

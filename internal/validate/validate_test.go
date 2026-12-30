@@ -1,6 +1,9 @@
 package validate
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestTagAndLabels(t *testing.T) {
 	for _, ok := range []string{"vless-node", "ss_1", "a.b-c", "node01"} {
@@ -72,5 +75,18 @@ func TestDomainUUIDAndSS2022Key(t *testing.T) {
 	}
 	if !SS2022Key("AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=") || SS2022Key("short") {
 		t.Error("unexpected SS2022Key result")
+	}
+}
+
+func TestChineseEmailLabel(t *testing.T) {
+	for _, name := range []string{"张三", "用户_01-test+家@example.com", strings.Repeat("中", 42) + "ab"} {
+		if !EmailLabel(name) || !SafeStatsLabel(name) {
+			t.Errorf("expected valid username and stats label %q", name)
+		}
+	}
+	for _, name := range []string{"张 三", "张/三", "张>>>三", "张\n三", "张🙂", strings.Repeat("中", 43)} {
+		if EmailLabel(name) {
+			t.Errorf("unexpected valid username %q", name)
+		}
 	}
 }

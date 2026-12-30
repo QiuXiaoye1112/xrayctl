@@ -9,12 +9,14 @@ import (
 	"strings"
 )
 
+const maxLabelBytes = 128
+
 var (
 	reTag            = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	rePortRange      = regexp.MustCompile(`^([0-9]{1,5})-([0-9]{1,5})$`)
 	reDomainLabel    = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
 	reDomainTLD      = regexp.MustCompile(`^[A-Za-z]{2,63}$`)
-	reEmailLabel     = regexp.MustCompile(`^[A-Za-z0-9_.@+-]{1,128}$`)
+	reEmailLabel     = regexp.MustCompile(`^[A-Za-z0-9\p{Han}_.@+-]+$`)
 	reEmailAddress   = regexp.MustCompile(`^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$`)
 	reUUID           = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 	reCertIdentifier = regexp.MustCompile(`^[A-Za-z0-9.-]+$`)
@@ -179,15 +181,15 @@ func DomainOrIP(v string) bool {
 	return Domain(v) || IPLiteral(v)
 }
 
-// EmailLabel validates a client label / username (1..128 safe characters).
+// EmailLabel validates a client label / username (1..128 UTF-8 bytes).
 func EmailLabel(v string) bool {
-	return reEmailLabel.MatchString(v)
+	return len(v) <= maxLabelBytes && reEmailLabel.MatchString(v)
 }
 
 // SafeStatsLabel checks that a user label or email can safely be encoded in
 // Xray StatsService metric names ("user>>><id>>>>traffic>>>...").
 func SafeStatsLabel(v string) bool {
-	if len(v) == 0 || len(v) > 128 {
+	if len(v) == 0 || len(v) > maxLabelBytes {
 		return false
 	}
 	if reControlOrTab.MatchString(v) || strings.Contains(v, ">>>") {
