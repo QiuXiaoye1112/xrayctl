@@ -9,7 +9,7 @@ import (
 
 // Build-time metadata overridden via -ldflags.
 var (
-	Version = "1.0"
+	Version = "1.0.1"
 	Commit  = "development"
 )
 
