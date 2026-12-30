@@ -1,0 +1,39 @@
+name: Publish xrayctl
+on:
+  push:
+    tags: ['v[0-9]*']
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+  release:
+    needs: checks
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build and publish static binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          [[ $version =~ ^[0-9]+([.][0-9]+)+$ ]]
+          XRAYCTL_BUILD_COMMIT=release bash scripts/build.sh --release
+          [[ $(./dist/xrayctl-linux-amd64 version) == "xrayctl $version" ]]
+          # Include the corresponding dependency sources and license notices.
+          src="$RUNNER_TEMP/xrayctl-$version"
+          mkdir -p "$src"
+          git archive HEAD | tar -x -C "$src"
+          go mod vendor -o "$src/vendor"
+          (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/xrayctl-$version.zip" "xrayctl-$version")
+          cd dist
+          sha256sum xrayctl-linux-amd64 xrayctl-linux-arm64 xrayctl-linux-armv7 "xrayctl-$version.zip" >SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "xrayctl $version" --notes-file "../.github/releases/$GITHUB_REF_NAME.md" \
+            xrayctl-linux-amd64 xrayctl-linux-arm64 xrayctl-linux-armv7 "xrayctl-$version.zip" SHA256SUMS

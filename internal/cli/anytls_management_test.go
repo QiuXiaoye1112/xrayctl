@@ -1,0 +1,104 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/QiuXiaoye1112/xrayctl/internal/protocol"
+	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/anytls"
+)
+
+func TestAnyTLSAndHopping(t *testing.T) {
+	cert, key := writeTestCertPair(t, t.TempDir(), "example.test")
+	const ip = "127.0.0.1"
+	hy := mustBuildHy2(t, "hy", ip, 16866, cert, key)
+	at := anytls.Build("at", ip, 35000, 20101, cert, key, "example.test", map[string]any{"email": "alice", "auth": "secret", "id": protocol.GenerateUUID("")})
+	a, _, _ := setupHy2HopApp(t, []map[string]any{hy}, map[string]string{"hy": "30000-50000"})
+	cfg, err := a.Store.ReadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta := a.Store.ReadMetaOrEmpty()
+	if !a.Ext.PortReserved(35000, ip, "", cfg, meta) {
+		t.Fatal("automatic selection did not reserve hop range")
+	}
+	network := a.Protocols.SocketNetwork(at)
+	if network != "tcp" {
+		t.Fatal(network)
+	}
+	a.Term.In = strings.NewReader("35000\n")
+	port, err := a.Inbound.PromptPort(0, "", ip, network)
+	if err != nil || port != 35000 {
+		t.Fatal("manual TCP sharing rejected", port, err)
+	}
+	if a.Ext.ValidatePortConflict(35000, ip, "tcp,udp", "", cfg, meta) == nil {
+		t.Fatal("UDP conflict accepted")
+	}
+	cfg["inbounds"] = []any{at}
+	if err := a.Hy2.CheckConflicts("30000-50000", "hy", ip, cfg, nil); err != nil {
+		t.Fatal("reverse order", err)
+	}
+	if a.Ext.ValidatePortConflict(20101, ip, "tcp", "", cfg, nil) == nil {
+		t.Fatal("backend port not reserved")
+	}
+}
+
+func TestAnyTLSClientLifecycle(t *testing.T) {
+	a, out, stderr := setupHy2HopApp(t, nil, nil)
+	a.Inbound.AfterConfigChange = nil
+	a.Platform.Runner = fixedSocketsRunner{}
+	cert, key := writeTestCertPair(t, a.Paths.TmpDir, "example.test")
+	check := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err, out.String(), stderr.String())
+		}
+	}
+	cfg, err := a.Store.ReadConfig()
+	check(err)
+	cfg["inbounds"] = []any{anytls.Build("node", "127.0.0.1", 35000, 20101, cert, key, "example.test", map[string]any{"email": "alice", "auth": "one", "id": protocol.GenerateUUID("")})}
+	cfg, err = a.Traffic.PrepareConfig(cfg, "127.0.0.1:19005")
+	check(err)
+	check(a.Store.CommitInboundSet(cfg, "node", "example.test", nil))
+	unit := func(tag string) bool {
+		_, e := os.Stat(filepath.Join(a.Paths.SystemdUnitDir, "xrayctl-anytls-"+tag+".service"))
+		return e == nil
+	}
+	if !unit("node") {
+		t.Fatal("missing unit")
+	}
+	a.Term.In = strings.NewReader("bob\none\ntwo\n")
+	check(a.Inbound.AddClient("node"))
+	cfg, err = a.Store.ReadConfig()
+	check(err)
+	id := a.Traffic.UserID(cfg, "node", "bob")
+	if id == "" || id == a.Traffic.UserID(cfg, "node", "alice") {
+		t.Fatal("ambiguous user")
+	}
+	check(a.Inbound.RenameClient("node", "bob", "carol"))
+	check(a.Inbound.RotateClientCredential("node", "carol", true))
+	cfg, err = a.Store.ReadConfig()
+	check(err)
+	if a.Traffic.UserID(cfg, "node", "carol") != id {
+		t.Fatal("identity changed")
+	}
+	out.Reset()
+	check(a.Share.PrintLinks("node", "carol"))
+	if !strings.Contains(out.String(), "anytls://") || strings.Contains(out.String(), "two@") || strings.Contains(out.String(), "one@") {
+		t.Fatal("stale or unfiltered share")
+	}
+	check(a.Inbound.DeleteClient("node", "carol", true))
+	if a.Inbound.ClientLabelExists("node", "carol") || !a.Inbound.ClientLabelExists("node", "alice") {
+		t.Fatal("wrong user removed")
+	}
+	check(a.Inbound.Rename("node", "moved"))
+	if unit("node") || !unit("moved") {
+		t.Fatal("service rename")
+	}
+	check(a.Inbound.Delete("moved", true))
+	if unit("moved") {
+		t.Fatal("service left behind")
+	}
+}

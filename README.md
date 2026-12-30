@@ -1,0 +1,52 @@
+# xrayctl
+
+Go 静态单二进制 Xray Linux CLI 管理工具（`CGO_ENABLED=0`），支持 systemd 与 Alpine/OpenRC（`amd64` / `arm64` / `armv7`）。每次配置变更先校验再原子提交，重启失败自动回滚。
+
+当前版本：`1.0` · Alpine 说明见 [alpine/README.md](alpine/README.md)
+
+## 安装
+
+```bash
+# 通用 Linux（systemd，需要 root）
+curl -fsSL https://raw.githubusercontent.com/QiuXiaoye1112/xrayctl/main/install.sh | sudo bash
+```
+
+```sh
+# Alpine Linux（OpenRC）
+wget -qO- https://raw.githubusercontent.com/QiuXiaoye1112/xrayctl/main/alpine/install.sh | sh
+```
+
+## 核心特性
+
+- **协议支持**：VLESS（RAW / XHTTP + REALITY/TLS、WebSocket + TLS）、AnyTLS（内置 `sing-anytls` 前端）、SS2022（内置 Go HTTP 混淆中继）、Hysteria2（原生 QUIC + UDP 端口跳跃/限速）、SOCKS5、HTTP
+- **出站与分流**：SOCKS5/HTTP 出站、本机 IPv4/IPv6、双栈 IPv6 优先 / IPv4 回退、入站与用户级域名分流、域名模板库
+- **证书管理**：Let's Encrypt 自动签发与每 6 小时自动续期检查（Cloudflare DNS / HTTP / Webroot / nginx / 手动 DNS / IP 证书）、PEM 导入
+- **流量与运维**：按用户流量统计与月度配额（Linux `amd64` 配套核心 [`xray-scoped`](https://github.com/QiuXiaoye1112/xrayctl/releases/tag/xray-scoped-v26.6.27-r2) 支持跨入站同名账号独立计量）、`tar.gz` 备份恢复、BBR 开关与安全卸载
+
+## 常用命令
+
+```bash
+xrayctl                                                # 交互菜单
+xrayctl status | start | stop | restart | logs [行数]
+xrayctl inbound  list|add|show|rename|modify|transport|delete
+xrayctl client   list|add|rename|rotate|delete
+xrayctl outbound list|add|assign|delete|inbound|user|rule
+xrayctl link [标签] [用户] / xrayctl subscription [标签]
+xrayctl traffic user show|enable|set|remove|reset
+xrayctl cert list|issue|import|delete|renew|renew-auto|cloudflare
+xrayctl config check|show|edit  /  xrayctl backup|restore  /  xrayctl bbr
+```
+
+## 默认路径
+
+| 内容 | 路径 |
+| --- | --- |
+| Xray 核心 / 快捷命令 | `/usr/local/bin/xray` · `/usr/local/sbin/xrayctl` |
+| 配置 / 元数据 / 证书 | `/usr/local/etc/xray/config.json` · `xrayctl.meta.json` · `certs/` |
+| 流量记录 / 备份 / 日志 | `/var/lib/xrayctl/traffic.json` · `/var/backups/xrayctl/` · `/var/log/xray/` |
+
+全部路径均可通过 `XRAYCTL_*` 环境变量覆盖，详见 [`internal/config/paths.go`](internal/config/paths.go)。
+
+## 许可
+
+本项目包含 [sing-anytls](https://github.com/SagerNet/sing-anytls/tree/3d7db6ab4eb1)、[sing](https://github.com/SagerNet/sing/tree/v0.8.14) 和 [sing-vmess](https://github.com/SagerNet/sing-vmess/tree/v0.2.8)，按 [GNU GPL v3 或更高版本](COPYING) 分发；对应源码与依赖许可打包于发布页的 `xrayctl-1.0.zip`。
