@@ -52,6 +52,11 @@ func TestEditDefaultPeriodMenu(t *testing.T) {
 	}
 	a.Term.In = strings.NewReader("3\n32\n15\n25:00\n08:30\n\n0\n")
 	a.TrafficLimitMenu()
+	_, afterChoice, _ := strings.Cut(out.String(), "请选择:")
+	beforeDate, _, found := strings.Cut(afterChoice, "每月重置日期")
+	if !found || strings.Count(beforeDate, "信息 · ") != 1 {
+		t.Fatalf("expected one notice before the date prompt: %s", out.String())
+	}
 	if a.Traffic.IsEnabled() {
 		t.Fatal("schedule enabled collector")
 	}

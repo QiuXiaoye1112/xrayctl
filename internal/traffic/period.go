@@ -42,8 +42,8 @@ func cycleUsage(u map[string]any, start string) int64 {
 func (m *Manager) EditDefaultPeriod() error {
 	doc := jsonx.ReadObjectOrEmpty(m.Paths.TrafficFile)
 	day, clock := DefaultPeriod(doc)
-	m.Term.Info("适用于不限额用户和新建额度。保留本期用量，已有个人额度的重置时间不变。")
-	m.Term.Info("当月没有指定日期时，在当月最后一天重置。")
+	m.Term.Info("适用于不限额用户和新建额度，保留本期用量。",
+		"已有额度的重置时间不变。当月无此日期时，按月末重置。")
 	day, clock, err := m.resetSchedule(day, clock, "", "", true)
 	if err != nil {
 		return err
