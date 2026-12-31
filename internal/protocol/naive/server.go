@@ -99,17 +99,13 @@ func (s *Server) authenticate(value string) *vless.Client {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodConnect {
+	if r.Method != http.MethodConnect || r.ProtoMajor != 2 || r.TLS == nil {
 		s.website.ServeHTTP(w, r)
-		return
-	}
-	if r.ProtoMajor != 2 || r.TLS == nil {
-		http.NotFound(w, r)
 		return
 	}
 	client := s.authenticate(r.Header.Get("Proxy-Authorization"))
 	if client == nil {
-		http.NotFound(w, r)
+		s.website.ServeHTTP(w, r)
 		return
 	}
 	host, port, err := net.SplitHostPort(r.Host)

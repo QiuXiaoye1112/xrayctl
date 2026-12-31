@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <rect width="800" height="500" fill="#f2ede2"/>
+  <rect x="18" y="18" width="764" height="464" fill="none" stroke="#1d322e" stroke-opacity=".2"/>
+  <rect x="24" y="24" width="752" height="452" fill="none" stroke="#1d322e" stroke-opacity=".1"/>
+  <!-- Main conifer branch -->
+  <g transform="translate(80, 42)">
+    <path d="M36 392C96 336 168 262 246 184C294 136 346 84 396 42" fill="none" stroke="#4a3d33" stroke-width="7" stroke-linecap="round"/>
+    <path d="M168 262C206 250 248 242 292 244" fill="none" stroke="#4a3d33" stroke-width="4" stroke-linecap="round"/>
+    <path d="M214 216C184 182 152 156 118 134" fill="none" stroke="#4a3d33" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M276 154C308 144 342 138 378 140" fill="none" stroke="#4a3d33" stroke-width="3.2" stroke-linecap="round"/>
+    <!-- Needle clusters -->
+    <g stroke="#294e46" stroke-width="2.1" stroke-linecap="round">
+      <path d="M108 324l-26-18m34 10l-18-24m26 16l-6-28m14 20l14-24m-24 38l-30-6m38-2l-26 14m40-26l-10 26m18-34l20 14"/>
+      <path d="M158 272l-28-14m36 6l-20-26m28 18l-8-30m16 22l12-26m2 18l24-18"/>
+      <path d="M214 216l-26 4m34-12l-24-12m32 4l-14-24m22 16l4-26m4 18l22-18"/>
+      <path d="M268 162l-26 2m34-10l-22-14m30 6l-12-24m20 16l6-24m2 16l22-16"/>
+      <path d="M324 108l-24 2m32-10l-20-12m28 4l-12-20m20 12l4-22m4 14l20-12m-8 20l22-6m-14 14l20 4"/>
+      <path d="M376 58l-22 4m28-10l-18-10m26 4l-8-18m14 12l6-18m2 12l18-10m-10 18l18 0"/>
+    </g>
+    <g stroke="#3d6a5e" stroke-width="1.8" stroke-linecap="round">
+      <path d="M196 254l-8-22m24 18l-4-24m20 20l2-24m16 22l8-22m14 22l14-18m-84 28l-6 24m22-26l2 24m18-24l8 22m14-20l14 18"/>
+      <path d="M188 190l-20 8m12-18l-22 2m10-12l-20-4m8-8l-18-10m-4 28l10 20m-22-28l4 20m-16-28l-2 20m-14-26l-8 18"/>
+      <path d="M306 146l-4-18m20 14l2-18m16 14l8-16m14 16l12-12m-46 18l2 18m14-20l8 16m12-16l12 12"/>
+    </g>
+    <!-- Pinecone -->
+    <g transform="translate(244,244) rotate(14)">
+      <ellipse cx="0" cy="0" rx="22" ry="34" fill="#7c563b" stroke="#3c2b1e" stroke-width="1.5"/>
+      <path d="M-16-14c10 8 22 8 32 0M-20-2c12 9 28 9 40 0M-20 10c12 9 28 9 40 0M-14 22c8 6 20 6 28 0" fill="none" stroke="#4a3322" stroke-width="1.6"/>
+      <path d="M0-32V32M-12-24l24 44M12-24l-24 44" fill="none" stroke="#9e7452" stroke-width="1" opacity=".65"/>
+    </g>
+  </g>
+  <!-- Botanical detail diagram on right -->
+  <g transform="translate(525, 118)">
+    <text x="0" y="0" font-family="ui-monospace, Menlo, monospace" font-size="11" letter-spacing="1.6" fill="#c95c38">PLATE 03 · ABIES</text>
+    <text x="0" y="34" font-family="Georgia, serif" font-size="24" fill="#1d322e">高山冷杉标本</text>
+    <line x1="0" y1="50" x2="180" y2="50" stroke="#1d322e" stroke-opacity=".2"/>
+    <g transform="translate(0, 74)" font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#435752">
+      <text x="0" y="0">海拔区间: 2,400–3,050 m</text>
+      <text x="0" y="24">采集日期: 2026-10-14</text>
+      <text x="0" y="48">针叶长度: 22–34 mm</text>
+      <text x="0" y="72">球果姿态: 直立着生</text>
+    </g>
+    <!-- Single needle & cone cross-section study -->
+    <g transform="translate(0, 194)">
+      <path d="M0 32C48 16 106 10 174 14" stroke="#294e46" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+      <path d="M0 32L14 27M174 14L158 14" stroke="#1d322e" stroke-width="1" opacity=".4"/>
+      <path d="M0 54H174M0 49V59M87 50V58M174 49V59" stroke="#1d322e" stroke-width="1.2"/>
+      <text x="0" y="74" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#667873">0</text>
+      <text x="74" y="74" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#667873">15mm</text>
+      <text x="152" y="74" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#667873">30mm</text>
+    </g>
+  </g>
+</svg>

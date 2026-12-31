@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <rect width="800" height="500" fill="#efeae0"/>
+  <g stroke="#1d322e" stroke-opacity=".08" stroke-width="1">
+    <path d="M80 0V500M160 0V500M240 0V500M320 0V500M400 0V500M480 0V500M560 0V500M640 0V500M720 0V500"/>
+    <path d="M0 80H800M0 160H800M0 240H800M0 320H800M0 400H800"/>
+  </g>
+  <!-- Water basin -->
+  <path d="M472 346c44-22 102-18 124 8 18 22-2 54-48 64-52 11-118-8-114-36 3-17 18-26 38-36z" fill="#b4cac3" stroke="#456962" stroke-width="1.2"/>
+  <!-- Topographic contour rings -->
+  <g fill="none" stroke="#5c6e67" stroke-width="1.15">
+    <path d="M58 290C112 182 224 102 356 90c140-12 246 40 318 120 52 58 76 130 48 198-30 72-122 86-226 68-126-22-262-12-358-42C72 414 26 356 58 290z" opacity=".45"/>
+    <path d="M104 282C150 194 242 132 352 122c112-10 202 32 256 98 42 50 56 106 28 158-28 52-98 60-182 44-106-20-210-12-286-38-58-20-90-54-64-102z" opacity=".58"/>
+    <path d="M150 272C190 204 264 156 346 148c84-8 158 24 196 74 30 40 34 86 8 122-26 36-78 38-140 28-86-14-156-6-214-28-44-16-66-40-46-72z" opacity=".72"/>
+    <path d="M196 262C228 214 284 180 342 174c60-6 112 18 138 52 20 26 18 58-4 80-24 24-62 22-108 14-60-10-112-4-150-18-28-10-38-22-22-40z" opacity=".84"/>
+    <path d="M242 252C264 224 300 204 338 200c38-4 72 10 86 30 12 18 6 38-12 50-18 12-44 10-76 6-40-6-72-2-90-10-14-6-16-14-4-24z" stroke="#2f4944" stroke-width="1.35"/>
+    <path d="M286 244c14-12 34-18 52-18 22 0 40 6 44 16 4 10-8 20-28 22-22 2-50 2-62-4-10-4-12-10-6-16z" stroke="#1d322e" stroke-width="1.5"/>
+  </g>
+  <!-- Secondary ridge -->
+  <g fill="none" stroke="#5c6e67" stroke-width="1.05" opacity=".62">
+    <path d="M510 154c38-34 94-48 144-28 42 16 74 58 64 104-8 38-48 56-96 48-56-10-106-30-124-68-12-24-4-42 12-56z"/>
+    <path d="M542 162c26-22 62-28 92-14 26 12 44 38 36 66-6 22-30 34-58 28-34-6-64-18-76-42-8-14-4-28 6-38z"/>
+    <path d="M578 172c14-10 34-12 50-4 14 6 22 20 18 32-4 12-16 18-32 14-18-4-34-10-40-22-4-8-2-14 4-20z"/>
+  </g>
+  <!-- Dashed trail -->
+  <path d="M62 436C126 392 178 352 222 312s84-62 122-66c44-4 86-2 134-28s86-42 128-34" fill="none" stroke="#c95c38" stroke-width="2.4" stroke-dasharray="7 6" stroke-linecap="round"/>
+  <circle cx="338" cy="242" r="4.5" fill="#c95c38"/>
+  <circle cx="606" cy="184" r="4" fill="#1d322e"/>
+  <circle cx="118" cy="398" r="3.5" fill="#1d322e"/>
+  <!-- Labels -->
+  <g font-family="ui-monospace, Menlo, monospace" font-size="11.5" fill="#1d322e">
+    <text x="348" y="238" font-weight="600">▲ 3,120m 主脊</text>
+    <text x="614" y="180">2,960m 东鞍</text>
+    <text x="518" y="388" fill="#2d4c46">静水湖 · 2,840m</text>
+    <text x="128" y="402">林线入口 · 2,420m</text>
+    <text x="174" y="160" fill="#667873">2700</text>
+    <text x="220" y="186" fill="#667873">2850</text>
+    <text x="264" y="210" fill="#667873">3000</text>
+  </g>
+  <!-- Compass rose -->
+  <g transform="translate(716 74)">
+    <circle r="30" fill="#fbf9f4" stroke="#1d322e" stroke-opacity=".3"/>
+    <path d="M0-22L5 0L0 22L-5 0Z" fill="#1d322e" opacity=".18"/>
+    <path d="M0-22L4 0H-4Z" fill="#c95c38"/>
+    <text y="-26" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#1d322e">N</text>
+  </g>
+  <!-- Scale bar -->
+  <g transform="translate(46 456)" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#435752">
+    <path d="M0 0H120M0-5V5M60-4V4M120-5V5" stroke="#1d322e" stroke-width="1.3"/>
+    <text x="0" y="-10">0</text>
+    <text x="52" y="-10">500m</text>
+    <text x="108" y="-10">1km</text>
+  </g>
+  <rect x="18" y="18" width="764" height="464" fill="none" stroke="#1d322e" stroke-opacity=".2"/>
+</svg>

@@ -87,7 +87,7 @@ func testNaiveHTTP1(t *testing.T, roots *x509.CertPool, port int, target string)
 		if method == http.MethodConnect {
 			req.Host, req.URL.Path = target, ""
 			req.Header.Set("Proxy-Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("alice:secret-alice")))
-			want = http.StatusNotFound
+			want = http.StatusMethodNotAllowed
 		}
 		res, err := client.Do(req)
 		if err != nil {
@@ -97,8 +97,9 @@ func testNaiveHTTP1(t *testing.T, roots *x509.CertPool, port int, target string)
 		res.Body.Close()
 		if err != nil || res.TLS.NegotiatedProtocol != "http/1.1" || res.StatusCode != want ||
 			(method == http.MethodGet && !bytes.Contains(body, []byte("<title>山间一日"))) ||
-			(method == http.MethodHead && len(body) != 0) {
-			t.Fatalf("%s: ALPN %q, status %d, body %q, error %v", method, res.TLS.NegotiatedProtocol, res.StatusCode, body, err)
+			(method == http.MethodHead && len(body) != 0) ||
+			(method == http.MethodConnect && res.Header.Get("Allow") != "GET, HEAD") {
+			t.Fatalf("%s: ALPN %q, status %d, allow %q, body %q, error %v", method, res.TLS.NegotiatedProtocol, res.StatusCode, res.Header.Get("Allow"), body, err)
 		}
 		t.Logf("%s %s: %d", res.Proto, method, res.StatusCode)
 	}

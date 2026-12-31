@@ -1,11 +1,18 @@
 package naive
 
 import (
-	_ "embed"
+	"bytes"
+	"crypto/rand"
+	"embed"
+	"encoding/hex"
 	"errors"
+	"io"
+	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -15,8 +22,13 @@ import (
 	"github.com/QiuXiaoye1112/xrayctl/internal/ui"
 )
 
-//go:embed index.html
-var homepage string
+//go:embed all:site
+var siteFiles embed.FS
+
+var (
+	siteSubFS, _ = fs.Sub(siteFiles, "site")
+	siteModTime  = time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
+)
 
 const websiteKey = "websiteUpstream"
 
@@ -43,19 +55,14 @@ func websiteTarget(in object) (*url.URL, error) {
 
 func websiteHandler(target *url.URL) http.Handler {
 	if target == nil {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if (r.Method == http.MethodGet || r.Method == http.MethodHead) && (r.URL.Path == "/" || r.URL.Path == "/index.html") {
-				w.Header().Set("Content-Type", "text/html; charset=utf-8")
-				http.ServeContent(w, r, "index.html", time.Time{}, strings.NewReader(homepage))
-				return
-			}
-			http.NotFound(w, r)
-		})
+		return http.HandlerFunc(serveDefaultSite)
 	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
 	transport.ResponseHeaderTimeout = 20 * time.Second
-	const via = "1.1 xrayctl"
+	var token [4]byte
+	_, _ = rand.Read(token[:])
+	via := "1.1 p" + hex.EncodeToString(token[:])
 	proxy := &httputil.ReverseProxy{
 		Transport: transport,
 		Rewrite: func(p *httputil.ProxyRequest) {
@@ -76,8 +83,227 @@ func websiteHandler(target *url.URL) http.Handler {
 				return
 			}
 		}
+		if r.Method == http.MethodConnect {
+			forwardConnect(w, r, transport, target, via)
+			return
+		}
 		proxy.ServeHTTP(w, r)
 	})
+}
+
+func serveDefaultSite(w http.ResponseWriter, r *http.Request) {
+	clean := path.Clean("/" + r.URL.Path)
+	var resolved string
+	if clean == "/" {
+		resolved = "index.html"
+	} else {
+		rel := strings.TrimPrefix(clean, "/")
+		info, err := fs.Stat(siteSubFS, rel)
+		if err != nil {
+			serveNotFoundPage(w, r)
+			return
+		}
+		if info.IsDir() {
+			indexPath := path.Join(rel, "index.html")
+			if _, err := fs.Stat(siteSubFS, indexPath); err != nil {
+				serveNotFoundPage(w, r)
+				return
+			}
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				w.Header().Set("Allow", "GET, HEAD")
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			if !strings.HasSuffix(r.URL.Path, "/") {
+				http.Redirect(w, r, clean+"/", http.StatusMovedPermanently)
+				return
+			}
+			resolved = indexPath
+		} else {
+			resolved = rel
+		}
+	}
+
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+
+	data, err := fs.ReadFile(siteSubFS, resolved)
+	if err != nil {
+		serveNotFoundPage(w, r)
+		return
+	}
+
+	switch resolved {
+	case "sitemap.xml", "feed.xml", "robots.txt":
+		data = bytes.ReplaceAll(data, []byte("{{ORIGIN}}"), []byte(requestOrigin(r)))
+	}
+
+	if ct := staticContentType(resolved); ct != "" {
+		w.Header().Set("Content-Type", ct)
+	}
+	if strings.HasPrefix(resolved, "assets/") || resolved == "favicon.svg" {
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+	} else {
+		w.Header().Set("Cache-Control", "public, max-age=300")
+	}
+	http.ServeContent(w, r, path.Base(resolved), siteModTime, bytes.NewReader(data))
+}
+
+func serveNotFoundPage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	data, err := fs.ReadFile(siteSubFS, "404.html")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.WriteHeader(http.StatusNotFound)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(data)
+	}
+}
+
+func staticContentType(name string) string {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".html":
+		return "text/html; charset=utf-8"
+	case ".css":
+		return "text/css; charset=utf-8"
+	case ".js":
+		return "application/javascript; charset=utf-8"
+	case ".svg":
+		return "image/svg+xml"
+	case ".xml":
+		return "application/xml; charset=utf-8"
+	case ".txt":
+		return "text/plain; charset=utf-8"
+	default:
+		return ""
+	}
+}
+
+func requestOrigin(r *http.Request) string {
+	host := strings.TrimSpace(r.Host)
+	if host == "" || strings.ContainsAny(host, " /\\@?#<>\"'\r\n") {
+		return ""
+	}
+	if h, p, err := net.SplitHostPort(host); err == nil {
+		if h == "" || p == "" {
+			return ""
+		}
+		if port, err := strconv.Atoi(p); err != nil || port <= 0 || port > 65535 {
+			return ""
+		}
+	}
+	return "https://" + host
+}
+
+var hopByHopHeaders = map[string]struct{}{
+	"Connection":          {},
+	"Keep-Alive":          {},
+	"Proxy-Authenticate":  {},
+	"Proxy-Authorization": {},
+	"Proxy-Connection":    {},
+	"Te":                  {},
+	"Trailer":             {},
+	"Transfer-Encoding":   {},
+	"Upgrade":             {},
+}
+
+func connectionTokens(h http.Header) map[string]struct{} {
+	var tokens map[string]struct{}
+	for _, v := range h.Values("Connection") {
+		for _, name := range strings.Split(v, ",") {
+			if name = strings.TrimSpace(name); name != "" {
+				if tokens == nil {
+					tokens = make(map[string]struct{})
+				}
+				tokens[http.CanonicalHeaderKey(name)] = struct{}{}
+			}
+		}
+	}
+	return tokens
+}
+
+func isHopByHop(key string, connTokens map[string]struct{}) bool {
+	if _, ok := hopByHopHeaders[key]; ok {
+		return true
+	}
+	_, ok := connTokens[key]
+	return ok
+}
+
+func forwardConnect(w http.ResponseWriter, r *http.Request, transport http.RoundTripper, target *url.URL, via string) {
+	outURL := &url.URL{Scheme: target.Scheme, Host: target.Host}
+	out, err := http.NewRequestWithContext(r.Context(), http.MethodConnect, outURL.String(), http.NoBody)
+	if err != nil {
+		w.WriteHeader(http.StatusBadGateway)
+		return
+	}
+	out.URL.Path = ""
+	out.URL.RawPath = ""
+	out.Host = target.Host
+	out.ContentLength = 0
+
+	connTokens := connectionTokens(r.Header)
+	for k, vv := range r.Header {
+		ck := http.CanonicalHeaderKey(k)
+		if isHopByHop(ck, connTokens) {
+			continue
+		}
+		switch ck {
+		case "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "Padding", "Padding-Type-Request":
+			continue
+		}
+		for _, v := range vv {
+			out.Header.Add(ck, v)
+		}
+	}
+	if _, ok := out.Header["User-Agent"]; !ok {
+		out.Header["User-Agent"] = nil
+	}
+	out.Header.Add("Via", via)
+	if clientIP, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		out.Header.Set("X-Forwarded-For", clientIP)
+	}
+	out.Header.Set("X-Forwarded-Host", r.Host)
+	if r.TLS != nil {
+		out.Header.Set("X-Forwarded-Proto", "https")
+	} else {
+		out.Header.Set("X-Forwarded-Proto", "http")
+	}
+
+	resp, err := transport.RoundTrip(out)
+	if err != nil {
+		w.WriteHeader(http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		w.WriteHeader(http.StatusBadGateway)
+		return
+	}
+
+	respConnTokens := connectionTokens(resp.Header)
+	for k, vv := range resp.Header {
+		ck := http.CanonicalHeaderKey(k)
+		if isHopByHop(ck, respConnTokens) {
+			continue
+		}
+		for _, v := range vv {
+			w.Header().Add(ck, v)
+		}
+	}
+	w.WriteHeader(resp.StatusCode)
+	_, _ = io.Copy(w, io.LimitReader(resp.Body, 1<<20))
 }
 
 func (p inbound) ModifyMenuItems(tag string) []protocol.ExtraMenuItem {

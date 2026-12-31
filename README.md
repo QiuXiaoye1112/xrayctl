@@ -2,7 +2,7 @@
 
 Go 静态单二进制 Xray Linux CLI 管理工具（`CGO_ENABLED=0`），支持 systemd 与 Alpine/OpenRC（仅 Linux AMD64）。每次配置变更先校验再原子提交，重启失败自动回滚。
 
-当前版本：`1.2.3` · Alpine 说明见 [alpine/README.md](alpine/README.md)
+当前版本：`1.2.4` · Alpine 说明见 [alpine/README.md](alpine/README.md)
 
 ## 安装
 
@@ -31,10 +31,10 @@ wget -qO- https://raw.githubusercontent.com/QiuXiaoye1112/xrayctl/main/alpine/in
 
 新增 Naive 入站时，第 4 步选择网站模式，第 5 步创建初始用户。输入 `1` 直接使用内置网页，输入 `2` 后填写网站后端地址。已有入站可在「修改入站信息 → 网站设置」中切换。旧配置默认使用内置网页。
 
-- **内置默认网页**：访问根路径显示随程序打包的「山间一日」插画页，无需网站目录或外部资源。
+- **内置默认网页**：随程序打包的「山野小记 · 山间一日」多页面纯静态站（含独立 CSS/JS、4 幅矢量 SVG 图版、行记/图志/关于子页、自定义 404 及 `robots.txt` / `sitemap.xml` / `feed.xml`），无需网站目录或外部资源。
 - **反向代理已有网站**：填写自有或获授权网站的 HTTP/HTTPS 地址，如 `http://127.0.0.1:8080` 或 `https://www.example.com`。只填源站地址，不包含凭据、路径或查询参数。后端将公开提供网站服务，请勿指向管理端口或该入站自身。后端需支持对外域名，绝对跳转和 Cookie 域名由网站配置。
 
-普通网页支持 HTTP/1.1 和 HTTP/2。CONNECT 始终由 Naive 处理，仅允许经过认证的 HTTPS/HTTP/2 请求。
+普通网页支持 HTTP/1.1 和 HTTP/2。仅经过认证的 HTTPS/HTTP/2 `CONNECT` 建立代理隧道；未认证、密码错误或非 HTTP/2 的 `CONNECT` 按 Caddy `probe_resistance` 原则透传给网站层处理（反代模式转交上游源站并剥离代理凭据与填充头，内置网页模式返回 `405 Method Not Allowed` + `Allow: GET, HEAD`）。
 
 内置前端通过 HTTP/2 CONNECT 接收 TCP 流量，并按用户转发至本机 Xray 的 VLESS 入站。无需额外安装 Caddy。暂不支持 HTTP/3 或 UDP 转发。
 
@@ -74,4 +74,4 @@ xrayctl config check|show|edit  /  xrayctl backup|restore  /  xrayctl bbr
 
 ## 许可
 
-本项目包含 [Mihomo 的 Tsubasa 协议库](https://github.com/MetaCubeX/mihomo/tree/5b5893115515/transport/tsubasa)、[sing-anytls](https://github.com/SagerNet/sing-anytls/tree/3d7db6ab4eb1)、[sing](https://github.com/SagerNet/sing/tree/v0.8.14) 和 [sing-vmess](https://github.com/SagerNet/sing-vmess/tree/v0.2.8)，按 [GNU GPL v3 或更高版本](COPYING) 分发；对应源码与依赖许可打包于发布页的 `xrayctl-1.2.3.zip`。
+本项目包含 [Mihomo 的 Tsubasa 协议库](https://github.com/MetaCubeX/mihomo/tree/5b5893115515/transport/tsubasa)、[sing-anytls](https://github.com/SagerNet/sing-anytls/tree/3d7db6ab4eb1)、[sing](https://github.com/SagerNet/sing/tree/v0.8.14) 和 [sing-vmess](https://github.com/SagerNet/sing-vmess/tree/v0.2.8)，按 [GNU GPL v3 或更高版本](COPYING) 分发；对应源码与依赖许可打包于发布页的 `xrayctl-1.2.4.zip`。

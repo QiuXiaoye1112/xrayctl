@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>山间一日 · 山野小记</title>
+  <meta name="description" content="独立自然观察笔记，记录高山湖泊、冷杉林线、地形草图与暗夜星空。">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="alternate" type="application/rss+xml" title="山野小记 RSS" href="/feed.xml">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">山野小记</span>
+        <span class="brand-en">MOUNTAIN STUDIES</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">菜单</button>
+      <nav class="site-nav" id="primary-nav" aria-label="主导航">
+        <a href="/" aria-current="page">首页</a>
+        <a href="/journal/">行记</a>
+        <a href="/gallery/">图志</a>
+        <a href="/about/">关于</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="hero-top">
+          <div>
+            <p class="eyebrow">Field Journal · Issue 04 / 2026</p>
+            <h1>山间一日</h1>
+            <p class="hero-lead">沿着海拔 2,400 米以上的旧道与湖畔，记下雾气推进的时刻、风向的变化、冷杉针叶的形态，以及天黑之后的星图。</p>
+          </div>
+          <div class="scene-controls" role="group" aria-label="切换光景">
+            <button class="scene-btn" type="button" data-set-scene="dawn" aria-pressed="true">清晨</button>
+            <button class="scene-btn" type="button" data-set-scene="dusk" aria-pressed="false">黄昏</button>
+            <button class="scene-btn" type="button" data-set-scene="night" aria-pressed="false">夜色</button>
+          </div>
+        </div>
+
+        <figure class="landscape-frame" data-scene="dawn" style="margin:0">
+          <svg class="landscape-svg" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" role="img" aria-label="层叠的山峦、松林与静水湖倒影">
+            <defs>
+              <linearGradient id="h-sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--sky)"/>
+                <stop offset="56%" stop-color="var(--sky-mid)"/>
+                <stop offset="100%" stop-color="var(--light)"/>
+              </linearGradient>
+              <linearGradient id="h-lake" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--light)"/>
+                <stop offset="35%" stop-color="var(--far)"/>
+                <stop offset="100%" stop-color="var(--mid)"/>
+              </linearGradient>
+              <radialGradient id="h-glow" cx="59%" cy="34%" r="20%">
+                <stop offset="0%" stop-color="var(--sun)" stop-opacity="0.9"/>
+                <stop offset="100%" stop-color="var(--sun-glow)" stop-opacity="0"/>
+              </radialGradient>
+              <path id="h-pine" d="M0 0L-8 23L-4 21L-12 39L-7 37L-17 56L-10 53L-20 71L-2 67V80H2V67L20 71L10 53L17 56L7 37L12 39L4 21L8 23Z"/>
+              <g id="h-grove">
+                <use href="#h-pine"/>
+                <use href="#h-pine" transform="translate(26 -24) scale(1.38)"/>
+                <use href="#h-pine" x="55" y="7"/>
+                <use href="#h-pine" x="80" y="-10"/>
+              </g>
+              <pattern id="h-stars" width="170" height="126" patternUnits="userSpaceOnUse">
+                <circle cx="24" cy="24" r="1.4" fill="#fff"/>
+                <circle cx="96" cy="58" r="1.1" fill="#fff"/>
+                <circle cx="142" cy="18" r="1.5" fill="#fff"/>
+                <circle cx="48" cy="96" r="1" fill="#fff"/>
+                <circle cx="128" cy="92" r="1.2" fill="#fff"/>
+              </pattern>
+            </defs>
+            <rect width="1200" height="350" fill="url(#h-sky)"/>
+            <rect class="star-layer" width="1200" height="295" fill="url(#h-stars)"/>
+            <rect width="1200" height="350" fill="url(#h-glow)"/>
+            <circle cx="708" cy="166" r="56" fill="var(--sun)"/>
+            <g class="cloud-layer" fill="#faf7ef">
+              <path d="M135 126c34-16 84-16 122-2 22-12 58-10 82 5H96c10-8 24-8 39-3z"/>
+              <path d="M840 108c28-14 70-14 102-1 18-10 48-8 68 4H812c8-6 18-6 28-3z"/>
+            </g>
+            <path fill="var(--far)" d="M0 198L124 162L188 190L322 102L404 176L452 152L544 226L622 198L678 232L748 184L776 198L864 126L942 192L1058 104L1200 150V350H0Z"/>
+            <path fill="var(--light)" opacity=".55" d="M258 148L322 102L374 148L328 126L304 144L312 128ZM820 162L864 126L910 166L864 144L854 156L858 143Z"/>
+            <path fill="var(--mid)" d="M0 148Q138 194 228 238L318 202L420 246L504 248L652 312L794 252L850 248L996 178L1200 220V350H0Z"/>
+            <rect y="330" width="1200" height="190" fill="url(#h-lake)"/>
+            <path class="mist-layer" d="M0 296Q240 278 520 304T1200 290V336H0Z" fill="#f6f3eb"/>
+            <path fill="var(--near)" d="M0 190Q128 228 228 278T392 316L616 352L0 370ZM1200 156L942 272L858 288L706 346L1200 362Z"/>
+            <g stroke="var(--sun)" stroke-linecap="round" stroke-width="3.5" opacity=".85">
+              <path d="M674 352h68M648 366h52m14 0h44M664 384h54M628 404h78M602 426h48m18 0h66M624 452h52m20 0h70"/>
+            </g>
+            <g fill="var(--front)">
+              <use href="#h-grove" transform="translate(82 238) scale(2.45)"/>
+              <use href="#h-grove" transform="translate(348 378) scale(1.22)"/>
+              <use href="#h-grove" transform="translate(916 324) scale(1.72)"/>
+              <use href="#h-grove" transform="translate(1082 226) scale(2.35)"/>
+              <path d="M0 304Q286 394 466 446T830 520H0ZM1200 300Q1010 378 916 434L730 520H1200Z"/>
+            </g>
+            <path fill="none" stroke="var(--near)" stroke-width="2.6" stroke-linecap="round" d="M458 100q11-2 18 7q5-11 18-13m-2 28q7-1 13 5q5-6 12-7"/>
+          </svg>
+          <figcaption class="landscape-caption">
+            <p id="scene-caption">一湖静水，收下群山的晨雾与第一道侧光。</p>
+            <span class="coord">30°19'N · 101°44'E</span>
+          </figcaption>
+        </figure>
+
+        <div class="telemetry-strip" aria-label="典型观测数据">
+          <div class="telemetry-cell">
+            <span class="telemetry-label">观测海拔</span>
+            <span class="telemetry-value" id="metric-elev">2,840 m</span>
+          </div>
+          <div class="telemetry-cell">
+            <span class="telemetry-label">林缘气温</span>
+            <span class="telemetry-value" id="metric-temp">9 °C</span>
+          </div>
+          <div class="telemetry-cell">
+            <span class="telemetry-label">平均风速</span>
+            <span class="telemetry-value" id="metric-wind">2.4 m/s</span>
+          </div>
+          <div class="telemetry-cell">
+            <span class="telemetry-label">水平能见度</span>
+            <span class="telemetry-value" id="metric-vis">18 km</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">近期行记</h2>
+          <a class="section-link" href="/journal/">查看全部 3 篇 →</a>
+        </div>
+        <div class="card-grid">
+          <article class="article-card">
+            <a href="/posts/alpine-lake/">
+              <div class="card-media">
+                <img src="/assets/plate-lake.svg" alt="高山静水湖与清晨倒影插图">
+              </div>
+              <div class="card-body">
+                <div class="card-meta">
+                  <span class="tag">湖泊</span>
+                  <time datetime="2026-11-18">2026-11-18</time>
+                </div>
+                <h3 class="card-title">高山湖的清晨与倒影</h3>
+                <p class="card-excerpt">日出前四十分钟，谷底的水面尚未起风，对岸雪线的轮廓会像底片一样完整地停留在浅水里。</p>
+                <div class="card-footer">
+                  <span>海拔 2,840 m</span>
+                  <span>阅读约 5 分钟</span>
+                </div>
+              </div>
+            </a>
+          </article>
+
+          <article class="article-card">
+            <a href="/posts/cedar-ridge/">
+              <div class="card-media">
+                <img src="/assets/plate-contour.svg" alt="等高线地形草图与山脊步道">
+              </div>
+              <div class="card-body">
+                <div class="card-meta">
+                  <span class="tag">林线</span>
+                  <time datetime="2026-10-14">2026-10-14</time>
+                </div>
+                <h3 class="card-title">冷杉林线的雾与风向</h3>
+                <p class="card-excerpt">穿过 2,700 米的鞍部后，树干上的地衣明显转向背风面。记录一段被低云反复淹没的旧林道。</p>
+                <div class="card-footer">
+                  <span>海拔 2,420–3,120 m</span>
+                  <span>阅读约 6 分钟</span>
+                </div>
+              </div>
+            </a>
+          </article>
+
+          <article class="article-card">
+            <a href="/posts/night-ridge/">
+              <div class="card-media">
+                <img src="/assets/plate-constellation.svg" alt="暗夜山脊与冬季星区草图">
+              </div>
+              <div class="card-body">
+                <div class="card-meta">
+                  <span class="tag">夜色</span>
+                  <time datetime="2026-12-06">2026-12-06</time>
+                </div>
+                <h3 class="card-title">暗夜脊线与冬季星图</h3>
+                <p class="card-excerpt">新月后第二个晴夜，气温降到零下两度，东方脊线之上能清晰分辨出冬季六边形与微弱的银河尘埃带。</p>
+                <div class="card-footer">
+                  <span>Bortle 2 级暗空</span>
+                  <span>阅读约 4 分钟</span>
+                </div>
+              </div>
+            </a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">手绘与图志</h2>
+          <a class="section-link" href="/gallery/">进入图志档案 →</a>
+        </div>
+        <div class="plates-grid">
+          <figure class="plate-card">
+            <a href="/gallery/">
+              <div class="plate-image"><img src="/assets/plate-lake.svg" alt="Plate 01 静水湖晨景"></div>
+              <figcaption class="plate-info">
+                <span class="plate-num">PLATE 01</span>
+                <span class="plate-title">静水湖晨景</span>
+                <span class="plate-desc">水汽与低角度侧光研究</span>
+              </figcaption>
+            </a>
+          </figure>
+          <figure class="plate-card">
+            <a href="/gallery/">
+              <div class="plate-image"><img src="/assets/plate-contour.svg" alt="Plate 02 主脊等高线图"></div>
+              <figcaption class="plate-info">
+                <span class="plate-num">PLATE 02</span>
+                <span class="plate-title">主脊等高线图</span>
+                <span class="plate-desc">2,420m 至 3,120m 步道走向</span>
+              </figcaption>
+            </a>
+          </figure>
+          <figure class="plate-card">
+            <a href="/gallery/">
+              <div class="plate-image"><img src="/assets/plate-botany.svg" alt="Plate 03 高山冷杉标本"></div>
+              <figcaption class="plate-info">
+                <span class="plate-num">PLATE 03</span>
+                <span class="plate-title">高山冷杉标本</span>
+                <span class="plate-desc">枝条、球果与针叶比例尺</span>
+              </figcaption>
+            </a>
+          </figure>
+          <figure class="plate-card">
+            <a href="/gallery/">
+              <div class="plate-image"><img src="/assets/plate-constellation.svg" alt="Plate 04 冬季赤道星区"></div>
+              <figcaption class="plate-info">
+                <span class="plate-num">PLATE 04</span>
+                <span class="plate-title">冬季赤道星区</span>
+                <span class="plate-desc">23:40 脊线仰角观测记录</span>
+              </figcaption>
+            </a>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <h2 class="section-title">海拔与物候记录</h2>
+          <a class="section-link" href="/about/">了解记录方法 →</a>
+        </div>
+        <div class="table-wrap">
+          <table class="field-table">
+            <thead>
+              <tr>
+                <th>海拔带</th>
+                <th>代表植被与地貌</th>
+                <th>典型昼夜气温</th>
+                <th>主要观测月份</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">2,100–2,400 m</td>
+                <td>阔叶混交林、溪谷苔藓岩壁</td>
+                <td class="mono">6 °C / 15 °C</td>
+                <td class="mono">04 – 06</td>
+              </tr>
+              <tr>
+                <td class="mono">2,400–2,800 m</td>
+                <td>云杉与高山冷杉密林、旧伐木道</td>
+                <td class="mono">2 °C / 11 °C</td>
+                <td class="mono">07 – 10</td>
+              </tr>
+              <tr>
+                <td class="mono">2,800–3,050 m</td>
+                <td>亚高山草甸、冰斗湖泊与矮灌木</td>
+                <td class="mono">-2 °C / 9 °C</td>
+                <td class="mono">09 – 11</td>
+              </tr>
+              <tr>
+                <td class="mono">3,050–3,300 m</td>
+                <td>碎石裸岩脊线、季节性积雪坡面</td>
+                <td class="mono">-6 °C / 3 °C</td>
+                <td class="mono">11 – 02</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <p class="footer-brand">山野小记</p>
+          <p class="footer-desc">一份保持慢速更新的独立自然观察日志，收录徒步路线草图、植物手绘、湖泊光影与夜间星空笔记。</p>
+        </div>
+        <div class="footer-col">
+          <h4>栏目</h4>
+          <ul class="footer-links">
+            <li><a href="/">首页</a></li>
+            <li><a href="/journal/">行记目录</a></li>
+            <li><a href="/gallery/">图志档案</a></li>
+            <li><a href="/about/">关于本站</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>订阅与索引</h4>
+          <ul class="footer-links">
+            <li><a href="/feed.xml">RSS 订阅源</a></li>
+            <li><a href="/sitemap.xml">站点地图</a></li>
+            <li><a href="/robots.txt">抓取说明</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 山野小记 · CC BY-NC-SA 4.0</span>
+        <span>01 / ALPINE FIELD JOURNAL</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>

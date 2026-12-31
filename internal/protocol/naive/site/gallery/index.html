@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>图志 · 山野小记</title>
+  <meta name="description" content="矢量地形图、高山冷杉标本草图、静水湖晨景与夜空星图档案。">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="alternate" type="application/rss+xml" title="山野小记 RSS" href="/feed.xml">
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">山野小记</span>
+        <span class="brand-en">MOUNTAIN STUDIES</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">菜单</button>
+      <nav class="site-nav" id="primary-nav" aria-label="主导航">
+        <a href="/">首页</a>
+        <a href="/journal/">行记</a>
+        <a href="/gallery/" aria-current="page">图志</a>
+        <a href="/about/">关于</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <header class="page-header">
+        <p class="eyebrow">Visual Plates · 01–04</p>
+        <h1>图志档案</h1>
+        <p>由野外速写与 GPS 轨迹重绘的四幅图版，点击任意卡片可放大查看细节与观察注记。</p>
+      </header>
+
+      <section class="plates-grid two-col" style="padding-bottom:76px">
+        <figure class="plate-card">
+          <button class="plate-trigger" type="button"
+            data-plate-src="/assets/plate-lake.svg"
+            data-plate-title="Plate 01 · 静水湖晨景"
+            data-plate-caption="2026-11-18 06:55 摄记重绘，海拔 2,840m。无风窗口持续约 22 分钟，远山雪坡在第一道低角度日光下呈暖米色。">
+            <div class="plate-image"><img src="/assets/plate-lake.svg" alt="静水湖晨景"></div>
+            <div class="plate-info">
+              <span class="plate-num">PLATE 01 · 2026-11-18</span>
+              <span class="plate-title">静水湖晨景</span>
+              <span class="plate-desc">水汽、倒影与冷暖光比的清晨记录。</span>
+            </div>
+          </button>
+        </figure>
+
+        <figure class="plate-card">
+          <button class="plate-trigger" type="button"
+            data-plate-src="/assets/plate-contour.svg"
+            data-plate-title="Plate 02 · 主脊等高线图"
+            data-plate-caption="根据两次往返轨迹与等高线底图重绘，虚线标示从林线入口 (2,420m) 经主脊 (3,120m) 降至静水湖畔的常用路径。">
+            <div class="plate-image"><img src="/assets/plate-contour.svg" alt="主脊等高线图"></div>
+            <div class="plate-info">
+              <span class="plate-num">PLATE 02 · 2026-10-14</span>
+              <span class="plate-title">主脊等高线图</span>
+              <span class="plate-desc">主脊、东鞍与湖盆相对高差示意。</span>
+            </div>
+          </button>
+        </figure>
+
+        <figure class="plate-card">
+          <button class="plate-trigger" type="button"
+            data-plate-src="/assets/plate-botany.svg"
+            data-plate-title="Plate 03 · 高山冷杉标本"
+            data-plate-caption="采集于 2,680m 背风坡落枝，仅作原位测量与铅笔速写。针叶长 22–34mm，球果直立着生于顶侧枝条。">
+            <div class="plate-image"><img src="/assets/plate-botany.svg" alt="高山冷杉标本"></div>
+            <div class="plate-info">
+              <span class="plate-num">PLATE 03 · 2026-10-14</span>
+              <span class="plate-title">高山冷杉标本</span>
+              <span class="plate-desc">亚高山冷杉枝条、球果与针叶比例尺。</span>
+            </div>
+          </button>
+        </figure>
+
+        <figure class="plate-card">
+          <button class="plate-trigger" type="button"
+            data-plate-src="/assets/plate-constellation.svg"
+            data-plate-title="Plate 04 · 冬季赤道星区"
+            data-plate-caption="2026-12-06 23:40 CST，气温 -2°C，无云。东方脊线上方可见清晰的冬季亮星轮廓与微弱残月光晕。">
+            <div class="plate-image"><img src="/assets/plate-constellation.svg" alt="冬季赤道星区"></div>
+            <div class="plate-info">
+              <span class="plate-num">PLATE 04 · 2026-12-06</span>
+              <span class="plate-title">冬季赤道星区</span>
+              <span class="plate-desc">Bortle 2 级暗空环境下的肉眼星图草稿。</span>
+            </div>
+          </button>
+        </figure>
+      </section>
+    </div>
+  </main>
+
+  <div class="lightbox" id="plate-lightbox" hidden role="dialog" aria-modal="true" aria-labelledby="lightbox-heading">
+    <div class="lightbox-dialog">
+      <div class="lightbox-head">
+        <h2 class="lightbox-title" id="lightbox-heading">图版预览</h2>
+        <button class="lightbox-close" type="button">关闭 (ESC)</button>
+      </div>
+      <div class="lightbox-body">
+        <img src="/assets/plate-lake.svg" alt="">
+      </div>
+      <p class="lightbox-caption"></p>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <p class="footer-brand">山野小记</p>
+          <p class="footer-desc">一份保持慢速更新的独立自然观察日志，收录徒步路线草图、植物手绘、湖泊光影与夜间星空笔记。</p>
+        </div>
+        <div class="footer-col">
+          <h4>栏目</h4>
+          <ul class="footer-links">
+            <li><a href="/">首页</a></li>
+            <li><a href="/journal/">行记目录</a></li>
+            <li><a href="/gallery/">图志档案</a></li>
+            <li><a href="/about/">关于本站</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>订阅与索引</h4>
+          <ul class="footer-links">
+            <li><a href="/feed.xml">RSS 订阅源</a></li>
+            <li><a href="/sitemap.xml">站点地图</a></li>
+            <li><a href="/robots.txt">抓取说明</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 山野小记 · CC BY-NC-SA 4.0</span>
+        <span>03 / VISUAL PLATES</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>

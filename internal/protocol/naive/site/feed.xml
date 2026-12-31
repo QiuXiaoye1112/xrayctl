@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>山野小记</title>
+    <link>{{ORIGIN}}/</link>
+    <description>独立自然观察笔记，记录高山湖泊、冷杉林线、地形草图与暗夜星空。</description>
+    <language>zh-CN</language>
+    <lastBuildDate>Sun, 20 Dec 2026 08:00:00 GMT</lastBuildDate>
+    <item>
+      <title>暗夜脊线与冬季星图</title>
+      <link>{{ORIGIN}}/posts/night-ridge/</link>
+      <guid>{{ORIGIN}}/posts/night-ridge/</guid>
+      <pubDate>Sun, 06 Dec 2026 15:40:00 GMT</pubDate>
+      <description>Bortle 2 级暗空环境下的冬季亮星与东方脊线观测草图。</description>
+    </item>
+    <item>
+      <title>高山湖的清晨与倒影</title>
+      <link>{{ORIGIN}}/posts/alpine-lake/</link>
+      <guid>{{ORIGIN}}/posts/alpine-lake/</guid>
+      <pubDate>Wed, 18 Nov 2026 00:00:00 GMT</pubDate>
+      <description>海拔 2,840 米冰斗湖日出前的无风窗口与光影记录。</description>
+    </item>
+    <item>
+      <title>冷杉林线的雾与风向</title>
+      <link>{{ORIGIN}}/posts/cedar-ridge/</link>
+      <guid>{{ORIGIN}}/posts/cedar-ridge/</guid>
+      <pubDate>Wed, 14 Oct 2026 09:00:00 GMT</pubDate>
+      <description>从旧林道入口到 3,120 米主脊的等高线路径与高山冷杉标本速写。</description>
+    </item>
+  </channel>
+</rss>
