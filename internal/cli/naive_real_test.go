@@ -55,6 +55,9 @@ func naiveProbes(t *testing.T, a *App, in map[string]any, cert string, srv *http
 		if probe("bob", "secret-alice") {
 			t.Fatal("wrong password accepted")
 		}
+		if first {
+			testNaiveHTTP1(t, roots, port, srv.Listener.Addr().String())
+		}
 		if bin := os.Getenv("XRAYCTL_NAIVE_BIN"); first && bin != "" {
 			testNaiveClient(t, bin, cert, port, srv.URL, payload)
 		}
@@ -66,6 +69,39 @@ func naiveProbes(t *testing.T, a *App, in map[string]any, cert string, srv *http
 		}
 		return probe(name, "secret-"+original)
 	}}
+}
+
+func testNaiveHTTP1(t *testing.T, roots *x509.CertPool, port int, target string) {
+	t.Helper()
+	transport := &http.Transport{TLSClientConfig: &tls.Config{
+		RootCAs: roots, ServerName: "any.test", NextProtos: []string{"http/1.1"},
+	}}
+	defer transport.CloseIdleConnections()
+	client := http.Client{Transport: transport, Timeout: 4 * time.Second}
+	for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodConnect} {
+		req, err := http.NewRequest(method, fmt.Sprintf("https://127.0.0.1:%d/", port), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := http.StatusOK
+		if method == http.MethodConnect {
+			req.Host, req.URL.Path = target, ""
+			req.Header.Set("Proxy-Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte("alice:secret-alice")))
+			want = http.StatusNotFound
+		}
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		if err != nil || res.TLS.NegotiatedProtocol != "http/1.1" || res.StatusCode != want ||
+			(method == http.MethodGet && !bytes.Contains(body, []byte("<title>山间一日"))) ||
+			(method == http.MethodHead && len(body) != 0) {
+			t.Fatalf("%s: ALPN %q, status %d, body %q, error %v", method, res.TLS.NegotiatedProtocol, res.StatusCode, body, err)
+		}
+		t.Logf("%s %s: %d", res.Proto, method, res.StatusCode)
+	}
 }
 
 func testNaiveClient(t *testing.T, bin, cert string, port int, target string, want []byte) {
@@ -93,7 +129,7 @@ func testNaiveClient(t *testing.T, bin, cert string, port int, target string, wa
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	proxy := &http.Transport{Proxy: http.ProxyURL(&url.URL{Scheme: "socks5", Host: addr})}
+	proxy := &http.Transport{DisableKeepAlives: true, Proxy: http.ProxyURL(&url.URL{Scheme: "socks5", Host: addr})}
 	defer proxy.CloseIdleConnections()
 	client := http.Client{Transport: proxy, Timeout: 6 * time.Second}
 	res, err := client.Get(target)
@@ -105,5 +141,33 @@ func testNaiveClient(t *testing.T, bin, cert string, port int, target string, wa
 	if err != nil || !bytes.Equal(got, want) {
 		t.Fatalf("official client: %d bytes, %v", len(got), err)
 	}
+	// Force separate SOCKS connections through one official client. Every
+	// payload exceeds eight maximum-size padding frames in both directions.
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Write(body)
+	}))
+	defer echo.Close()
+	t.Run("official-roundtrip", func(t *testing.T) {
+		for i := range 4 {
+			t.Run(fmt.Sprint(i), func(t *testing.T) {
+				t.Parallel()
+				data := bytes.Repeat([]byte{byte(i), 0, 0xff, 0x5a}, 1<<18)
+				res, err := client.Post(echo.URL, "application/octet-stream", bytes.NewReader(data))
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer res.Body.Close()
+				got, err := io.ReadAll(res.Body)
+				if err != nil || res.StatusCode != http.StatusOK || !bytes.Equal(got, data) {
+					t.Fatalf("official client: HTTP %d, %d bytes, %v", res.StatusCode, len(got), err)
+				}
+			})
+		}
+	})
 	t.Log("official NaiveProxy client OK")
 }

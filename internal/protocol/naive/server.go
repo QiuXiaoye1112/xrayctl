@@ -5,7 +5,6 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"errors"
-	"io"
 	"net"
 	"net/http"
 	"strconv"
@@ -27,6 +26,7 @@ type account struct {
 type Server struct {
 	listener net.Listener
 	server   *http.Server
+	website  http.Handler
 	watch    func(context.Context)
 	backend  string
 	users    map[string]account
@@ -40,8 +40,12 @@ func Listen(in object) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	target, err := websiteTarget(in)
+	if err != nil {
+		return nil, err
+	}
 	backend, _ := jsonx.Int(in, "backendPort")
-	s := &Server{watch: watch, backend: net.JoinHostPort("127.0.0.1", strconv.Itoa(backend)), users: make(map[string]account)}
+	s := &Server{website: websiteHandler(target), watch: watch, backend: net.JoinHostPort("127.0.0.1", strconv.Itoa(backend)), users: make(map[string]account)}
 	for _, raw := range frontend.Clients(in) {
 		c := raw.(object)
 		client, err := vless.NewClient(jsonx.String(c, "id"), "", logger.NOP())
@@ -50,7 +54,12 @@ func Listen(in object) (*Server, error) {
 		}
 		s.users[frontend.Label(c)] = account{jsonx.String(c, "auth"), client}
 	}
-	s.server = &http.Server{Handler: s, TLSConfig: config, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10}
+	// Also serve the landing page to HTTP/1.1 clients on older h2-only configs.
+	config.NextProtos = []string{"h2", "http/1.1"}
+	protocols := new(http.Protocols)
+	protocols.SetHTTP1(true)
+	protocols.SetHTTP2(true)
+	s.server = &http.Server{Protocols: protocols, Handler: s, TLSConfig: config, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10}
 	port, _ := jsonx.Int(in, "port")
 	s.listener, err = net.Listen("tcp", net.JoinHostPort(jsonx.String(in, "listen"), strconv.Itoa(port)))
 	if err != nil {
@@ -90,12 +99,11 @@ func (s *Server) authenticate(value string) *vless.Client {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if (r.Method == http.MethodGet || r.Method == http.MethodHead) && r.URL.Path == "/" {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		io.WriteString(w, "<!doctype html><title>Welcome</title><h1>Welcome</h1>")
+	if r.Method != http.MethodConnect {
+		s.website.ServeHTTP(w, r)
 		return
 	}
-	if r.Method != http.MethodConnect || r.ProtoMajor != 2 || r.TLS == nil {
+	if r.ProtoMajor != 2 || r.TLS == nil {
 		http.NotFound(w, r)
 		return
 	}

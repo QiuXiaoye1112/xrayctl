@@ -28,7 +28,7 @@ func TestPaddingNegotiation(t *testing.T) {
 		}
 		padded, ok := negotiate(h, reply)
 		n := len(reply.Get("Padding"))
-		if padded != tc.padded || ok != tc.ok || reply.Get("Padding-Type-Reply") != tc.reply || padded && (n < 30 || n > 62) || !padded && n != 0 {
+		if padded != tc.padded || ok != tc.ok || reply.Get("Padding-Type-Reply") != tc.reply || padded && (n < 30 || n > 61) || !padded && n != 0 {
 			t.Errorf("%+v: %v", tc, reply)
 		}
 	}
@@ -56,12 +56,20 @@ func TestPaddingBoundary(t *testing.T) {
 		if len(h) != 3 || binary.BigEndian.Uint16(h) != 1 || !bytes.Equal(w.Body.Next(1), []byte{byte('1' + i)}) {
 			t.Fatal(i)
 		}
-		if len(w.Body.Next(int(h[2]))) != int(h[2]) {
-			t.Fatal("short padding")
+		if !bytes.Equal(w.Body.Next(int(h[2])), make([]byte, int(h[2]))) {
+			t.Fatal("invalid padding")
 		}
 	}
 	if w.Body.String() != "raw" {
 		t.Fatal("raw stream boundary")
+	}
+}
+
+func TestTruncatedPaddingDoesNotForwardPayload(t *testing.T) {
+	var dst bytes.Buffer
+	err := upload(&dst, bytes.NewReader([]byte{0, 1, 2, 42, 0}), true)
+	if err == nil || dst.Len() != 0 {
+		t.Fatalf("partial frame forwarded: %x, %v", dst.Bytes(), err)
 	}
 }
 

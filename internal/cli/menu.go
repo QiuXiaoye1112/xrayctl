@@ -328,6 +328,22 @@ func (a *App) ModifyInboundMenu(parentTag *string, p protocol.Protocol) {
 			}
 			actions = append(actions, action{group: group, label: it.Label, run: func() {
 				a.runMenuAction(func() error {
+					if it.Edit != nil {
+						// Re-read under the management lock to preserve intervening edits.
+						latest, err := a.Store.ReadConfig()
+						if err != nil {
+							return err
+						}
+						_, node := jsonx.FindInbound(latest, current)
+						if node == nil || jsonx.String(node, "protocol") != jsonx.String(inb, "protocol") {
+							return errors.New("入站已变更，请重新选择")
+						}
+						changed, err := it.Edit(a.Term, node)
+						if err != nil || !changed {
+							return err
+						}
+						return a.Store.Commit(latest, nil)
+					}
 					handled, err := p.ModifyMenuAction(mctx, itemNum)
 					if handled {
 						return err

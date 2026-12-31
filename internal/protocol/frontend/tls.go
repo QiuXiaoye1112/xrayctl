@@ -111,12 +111,21 @@ func checkTransport(title string, in object) error {
 }
 
 func (p TLSProfile) Wizard(w *protocol.WizardContext) (*protocol.InboundBuildResult, error) {
-	w.Term.WizardStep(2, 4, "传输与安全配置")
+	return p.WizardWithSettings(w, nil)
+}
+
+// WizardWithSettings optionally configures the inbound before creating its first user.
+func (p TLSProfile) WizardWithSettings(w *protocol.WizardContext, configure func(object) error) (*protocol.InboundBuildResult, error) {
+	total := 4
+	if configure != nil {
+		total++
+	}
+	w.Term.WizardStep(2, total, "传输与安全配置")
 	cert, key, sni, err := w.PromptTLSCert()
 	if err != nil {
 		return nil, err
 	}
-	w.Term.WizardStep(3, 4, "监听参数与连接地址")
+	w.Term.WizardStep(3, total, "监听参数与连接地址")
 	tag, ip, port, err := protocol.PromptStandardListener(w, p.ID+"-"+protocol.RandomHex(2), "tcp")
 	if err != nil {
 		return nil, err
@@ -125,7 +134,13 @@ func (p TLSProfile) Wizard(w *protocol.WizardContext) (*protocol.InboundBuildRes
 	if err != nil {
 		return nil, err
 	}
-	w.Term.WizardStep(4, 4, "创建初始访问用户")
+	in := BuildTLS(p.ID, tag, ip, port, backend, cert, key, sni, nil)
+	if configure != nil {
+		if err := configure(in); err != nil {
+			return nil, err
+		}
+	}
+	w.Term.WizardStep(total, total, "创建初始访问用户")
 	name, err := w.PromptClientLabel(tag, "用户名称", "user-"+protocol.RandomHex(2), "", p.ID)
 	if err != nil {
 		return nil, err
@@ -134,7 +149,8 @@ func (p TLSProfile) Wizard(w *protocol.WizardContext) (*protocol.InboundBuildRes
 	if err != nil {
 		return nil, err
 	}
-	return &protocol.InboundBuildResult{Inbound: BuildTLS(p.ID, tag, ip, port, backend, cert, key, sni, c), Host: sni}, nil
+	Clients(in)[0] = c
+	return &protocol.InboundBuildResult{Inbound: in, Host: sni}, nil
 }
 
 func (p TLSProfile) ModifyMenuItems(string) []protocol.ExtraMenuItem {

@@ -44,6 +44,8 @@ type ShareEntry struct {
 
 // ExtraMenuItem describes a protocol-specific entry in the modify-inbound menu.
 type ExtraMenuItem struct {
+	// Edit optionally updates a single inbound. The menu commits changed settings.
+	Edit  func(*ui.Terminal, map[string]any) (changed bool, err error)
 	Group string
 	Num   int
 	Label string

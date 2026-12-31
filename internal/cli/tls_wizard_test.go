@@ -19,7 +19,8 @@ func TestManagedTLSWizard(t *testing.T) {
 	}
 	for _, tc := range []struct{ protocol, host, input string }{
 		{"anytls", "127.0.0.1", "2\ny\ntest\n\nalice\npassword\n"},
-		{"naive", "127.0.0.1", "3\ny\ntest\n\nalice\npassword\n"},
+		{"naive", "127.0.0.1", "3\ny\ntest\n\n1\nalice\npassword\n"},
+		{"naive-proxy", "127.0.0.1", "3\ny\ntest\n\n2\nfile:///tmp\nhttps://www.example.com\nalice\npassword\n"},
 		{"vless", "127.0.0.1", "1\n2\n1\ny\ntest\n\nalice\n"},
 		{"hysteria2", "::1", "5\ny\ntest\n1\n\nalice\npassword\n\n\n"},
 		{"hysteria2-hopping", "::1", "5\ny\ntest\n2\n\n\nalice\npassword\n\n\n"},
@@ -32,10 +33,12 @@ func TestManagedTLSWizard(t *testing.T) {
 				}
 				conn.Close()
 			}
+			proxy := tc.protocol == "naive-proxy"
+			isNaive := tc.protocol == "naive" || proxy
 			app, out, stderr := newTestApp(t)
 			app.Hy2.Platform = platform.New(app.Paths, stubRunner{}) // Isolate firewall probes from the real Xray config check.
 			app.Paths.LogDir = t.TempDir()
-			if tc.protocol == "anytls" || tc.protocol == "naive" {
+			if tc.protocol == "anytls" || isNaive {
 				app.Paths.SystemdUnitDir = t.TempDir()
 				app.Paths.QuickCommand = "/usr/local/sbin/xrayctl"
 				app.Store.Platform = platform.New(app.Paths, stubRunner{})
@@ -57,7 +60,18 @@ func TestManagedTLSWizard(t *testing.T) {
 			app.Term.In = strings.NewReader(tc.input)
 			res, err := app.Inbound.BuildInbound()
 			check(err)
-			if got := out.String(); strings.Count(got, tc.host) != 1 || strings.Count(got, "信息 · ") != 1 || !strings.Contains(got, "managed.crt") {
+			if isNaive {
+				_, menu, found := strings.Cut(out.String(), "[4/5] 网站设置")
+				want := ""
+				if proxy {
+					want = "https://www.example.com"
+				}
+				menu, _, userStep := strings.Cut(menu, "[5/5] 创建初始访问用户")
+				if !found || !userStep || strings.Contains(menu, "返回") || strings.Contains(menu, "网站后端地址") != proxy || jsonx.String(jsonx.Map(res.Inbound, "streamSettings"), "websiteUpstream") != want {
+					t.Fatal(out.String())
+				}
+			}
+			if got, _, _ := strings.Cut(out.String(), "[4/5] 网站设置"); strings.Count(got, tc.host) != 1 || strings.Count(got, "信息 · ") != 1 || !strings.Contains(got, "managed.crt") {
 				t.Fatalf("expected a single listener and certificate notice: %s", got)
 			}
 			if res.Host != tc.host || jsonx.String(res.Inbound, "listen") != res.Host || jsonx.String(jsonx.MapAt(res.Inbound, "streamSettings", "tlsSettings"), "serverName") != res.Host {
@@ -96,7 +110,7 @@ func TestManagedTLSWizard(t *testing.T) {
 			}
 			check(app.Store.CommitInboundSet(cfg, "test", res.Host, res.MetaPatch))
 			check(app.Share.PrintLinks("test", ""))
-			if !strings.Contains(out.String(), "@"+net.JoinHostPort(tc.host, "")) || (tc.protocol != "naive" && !strings.Contains(out.String(), "sni="+url.QueryEscape(tc.host))) || (tc.protocol == "naive" && !strings.Contains(out.String(), "naive+https://alice:password@")) {
+			if !strings.Contains(out.String(), "@"+net.JoinHostPort(tc.host, "")) || (!isNaive && !strings.Contains(out.String(), "sni="+url.QueryEscape(tc.host))) || (isNaive && !strings.Contains(out.String(), "naive+https://alice:password@")) {
 				t.Fatal(out.String())
 			}
 		})

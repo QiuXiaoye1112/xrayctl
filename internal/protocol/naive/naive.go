@@ -14,7 +14,18 @@ import (
 type object = map[string]any
 type inbound struct{ frontend.TLSProfile }
 
-func NewProtocol() protocol.Protocol { return inbound{frontend.NewTLSProfile("naive", "NaiveProxy")} }
+func NewProtocol() protocol.Protocol {
+	p := frontend.NewTLSProfile("naive", "NaiveProxy")
+	checkTLS := p.CheckTransport
+	p.CheckTransport = func(in object) error {
+		if err := checkTLS(in); err != nil {
+			return err
+		}
+		_, err := websiteTarget(in)
+		return err
+	}
+	return inbound{p}
+}
 
 func Build(tag, listen string, port, backend int, cert, key, sni string, first object) object {
 	return frontend.BuildTLS("naive", tag, listen, port, backend, cert, key, sni, first)
