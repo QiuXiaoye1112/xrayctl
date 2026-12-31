@@ -31,6 +31,8 @@ wget -qO- https://raw.githubusercontent.com/QiuXiaoye1112/xrayctl/main/alpine/in
 
 xrayctl 内置 Tsubasa 前端，启用 FEC，通过本机 VLESS 和 XUDP 将 TCP 与 UDP 流量交给 Xray。每个用户独立计量，Xray 统计不含外层握手和纠错冗余流量。
 
+Yamabiko Slugger Android 3.5.8 规则模式支持通过隧道向公网 IPv4 DNS 服务器发送 UDP 53 查询。此兼容处理仅适用于未分片的 IPv4 DNS 查询，不提供通用 IP 隧道。
+
 ## 常用命令
 
 ```bash

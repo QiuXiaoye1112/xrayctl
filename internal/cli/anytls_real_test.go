@@ -116,7 +116,8 @@ func frontendStarter(t *testing.T, a *App, run func(context.Context, *state.Stor
 		done := make(chan error, 1)
 		go func() { done <- run(child, s, tag) }()
 		stopFrontend = func() { cancel(); check(<-done) }
-		check(ready.SetReadDeadline(time.Now().Add(3 * time.Second)))
+		// Match the service startup deadline, including per-user key derivation under -race.
+		check(ready.SetReadDeadline(time.Now().Add(15 * time.Second)))
 		msg := make([]byte, 32)
 		size, _, err := ready.ReadFrom(msg)
 		check(err)

@@ -47,7 +47,7 @@ func TestExternalDependenciesConfinedToFrontends(t *testing.T) {
 			}
 			anyTLS := filepath.Dir(path) == "protocol/anytls" || path == "cli/anytls_real_test.go"
 			tsubasa := filepath.Dir(path) == "protocol/tsubasa" || path == "cli/tsubasa_real_test.go"
-			if anyTLS && name == "github.com/sagernet/sing-anytls" || tsubasa && name == "github.com/metacubex/mihomo/transport/tsubasa" {
+			if anyTLS && name == "github.com/sagernet/sing-anytls" || path == "cli/tsubasa_real_test.go" && name == "github.com/metacubex/mihomo/transport/tsubasa" {
 				continue
 			}
 			if (anyTLS || tsubasa) && (strings.HasPrefix(name, "github.com/sagernet/sing/common/") || name == "github.com/sagernet/sing-vmess/vless") {

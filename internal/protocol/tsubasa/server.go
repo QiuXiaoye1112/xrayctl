@@ -10,7 +10,7 @@ import (
 	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/frontend"
 	"github.com/QiuXiaoye1112/xrayctl/internal/state"
-	wire "github.com/metacubex/mihomo/transport/tsubasa"
+	wire "github.com/QiuXiaoye1112/xrayctl/third_party/tsubasa"
 	"github.com/sagernet/sing-vmess/vless"
 	"github.com/sagernet/sing/common/bufio"
 	"github.com/sagernet/sing/common/logger"
@@ -37,7 +37,7 @@ func listen(ctx context.Context, in object) (*server, error) {
 	}
 	port, _ := jsonx.Int(in, "port")
 	backend, _ := jsonx.Int(in, "backendPort")
-	r := relay{ctx: ctx, backend: net.JoinHostPort("127.0.0.1", strconv.Itoa(backend)), clients: make(map[string]*vless.Client)}
+	r := relay{ctx: ctx, backend: net.JoinHostPort("127.0.0.1", strconv.Itoa(backend)), clients: make(map[string]*vless.Client), dnsSlots: make(chan struct{}, 128)}
 	// The server assigns the identity after password verification. Neither
 	// display names nor client-supplied destinations select the VLESS user.
 	users := make(map[string]string)
@@ -51,7 +51,7 @@ func listen(ctx context.Context, in object) (*server, error) {
 		users[id] = jsonx.String(c, "auth")
 		r.clients[id] = client
 	}
-	w, err := wire.NewServer(wire.Config{Users: users, FEC: true}, r.handle)
+	w, err := wire.NewServer(wire.Config{Users: users, FEC: true, OnIPv4: r.handleDNS}, r.handle)
 	if err != nil {
 		return nil, err
 	}
@@ -80,9 +80,10 @@ func (s *server) Serve(ctx context.Context) error {
 }
 
 type relay struct {
-	ctx     context.Context
-	backend string
-	clients map[string]*vless.Client
+	ctx      context.Context
+	backend  string
+	clients  map[string]*vless.Client
+	dnsSlots chan struct{}
 }
 
 func (r relay) handle(network, address string, c *wire.Conn) {
