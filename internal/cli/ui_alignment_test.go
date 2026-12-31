@@ -669,3 +669,52 @@ func TestCertMenuRejectsRemovedRenewalOption(t *testing.T) {
 		t.Fatalf("unexpected certificate menu:\n%s", got)
 	}
 }
+
+func TestInboundProtocolColumns(t *testing.T) {
+	a, out, _ := newTestApp(t)
+	if err := a.Store.EnsureConfig(); err != nil {
+		t.Fatal(err)
+	}
+	var rows []any
+	port := 12000
+	for _, id := range []string{"tsubasa", "naive", "anytls"} {
+		in := trafficInbound(t, id, id+"-ipv6", func() int { port++; return port }, "cert", "key", func(err error) {
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+		in["listen"] = "2001:db8::1"
+		rows = append(rows, in)
+	}
+	if err := a.Store.WriteConfigAtomic(map[string]any{"inbounds": rows}); err != nil {
+		t.Fatal(err)
+	}
+	for _, overview := range []bool{false, true} {
+		out.Reset()
+		if overview {
+			a.Service.ShowMainInbounds()
+		} else if err := a.Inbound.List(); err != nil {
+			t.Fatal(err)
+		}
+		table := out.String()
+		_, body, ok := strings.Cut(table, "  标签")
+		lines := strings.Split(strings.TrimRight("  标签"+body, "\n"), "\n")
+		if !ok || len(lines) != 4 || (!overview && !strings.Contains(table, "Tsubasa v2")) {
+			t.Fatal(table)
+		}
+		for i, name := range []string{"Tsubasa", "NaiveProxy", "AnyTLS"} {
+			row := lines[i+1]
+			cells := map[string]string{"协议": name, "端口": "1200", "用户": "2     "}
+			if !overview {
+				cells["监听"] = "2001:db8::1"
+			}
+			for label, cell := range cells {
+				headerPrefix, _, found := strings.Cut(lines[0], label)
+				rowPrefix, _, present := strings.Cut(row, cell)
+				if !found || !present || ui.DisplayWidth(headerPrefix) != ui.DisplayWidth(rowPrefix) {
+					t.Fatalf("%s column misaligned\n%s", label, table)
+				}
+			}
+		}
+	}
+}

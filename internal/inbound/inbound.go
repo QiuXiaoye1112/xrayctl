@@ -590,28 +590,16 @@ func (m *Manager) List() error {
 		return nil
 	}
 	meta := m.Store.ReadMetaOrEmpty()
-	_, _ = fmt.Fprintf(m.Term.Out, "  %s  %s  %s  %s  %s  %s  监听\n",
-		ui.ClipCell("标签", 18),
-		ui.ClipCell("协议", 6),
-		ui.PadRight("端口", 6),
-		ui.ClipCell("传输", 7),
-		ui.ClipCell("安全", 8),
-		ui.PadRight("用户", 4))
+	rows := [][]string{{"标签", "协议", "端口", "传输", "安全", "用户", "监听"}}
 	for _, raw := range inbounds {
 		inb, ok := raw.(map[string]any)
 		if !ok {
 			continue
 		}
 		sum := m.Protocols.Summarize(inb, meta, m.Ext.EffectiveSocket)
-		_, _ = fmt.Fprintf(m.Term.Out, "  %s  %s  %s  %s  %s  %s  %s\n",
-			ui.ClipCell(sum.Tag, 18),
-			ui.ClipCell(sum.ShortName, 6),
-			ui.PadRight(strconv.Itoa(sum.Port), 6),
-			ui.ClipCell(sum.Transport, 7),
-			ui.PadRight(sum.Security, 8),
-			ui.PadRight(strconv.Itoa(sum.UserCount), 4),
-			sum.Listen)
+		rows = append(rows, []string{sum.Tag, sum.ShortName, strconv.Itoa(sum.Port), sum.Transport, sum.Security, strconv.Itoa(sum.UserCount), sum.Listen})
 	}
+	m.Term.InboundTable(rows, 18)
 	return nil
 }
 

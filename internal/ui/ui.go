@@ -208,6 +208,27 @@ func ClipCell(value string, targetWidth int) string {
 	return PadRight(b.String()+"...", targetWidth)
 }
 
+// InboundTable sizes columns by display width, clipping only long tags.
+// The last column holds a listen address or outbound and needs no padding.
+func (t *Terminal) InboundTable(rows [][]string, tagLimit int) {
+	if len(rows) == 0 {
+		return
+	}
+	widths := make([]int, len(rows[0])-1)
+	for _, row := range rows {
+		for i := range widths {
+			widths[i] = max(widths[i], DisplayWidth(row[i]))
+		}
+	}
+	widths[0] = min(widths[0], tagLimit)
+	for _, row := range rows {
+		for i, width := range widths {
+			fmt.Fprint(t.Out, "  ", ClipCell(row[i], width))
+		}
+		fmt.Fprintln(t.Out, "  "+row[len(widths)])
+	}
+}
+
 // ClearScreen emits ANSI clear when running interactively.
 func (t *Terminal) ClearScreen() {
 	if t.IsTTY {

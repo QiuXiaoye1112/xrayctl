@@ -956,8 +956,7 @@ func (m *Manager) ShowMainInbounds() {
 		return
 	}
 	meta := m.Store.ReadMetaOrEmpty()
-	_, _ = fmt.Fprintf(m.Term.Out, "  %s  %s  %s  %s  默认出站\n",
-		ui.ClipCell("标签", 16), ui.ClipCell("协议", 6), ui.PadRight("端口", 6), ui.PadRight("用户", 4))
+	rows := [][]string{{"标签", "协议", "端口", "用户", "默认出站"}}
 	for _, raw := range inbounds {
 		inb, ok := raw.(map[string]any)
 		if !ok {
@@ -972,9 +971,9 @@ func (m *Manager) ShowMainInbounds() {
 		if m.OutboundDisplay != nil {
 			outDisp = m.OutboundDisplay(cfg, outTag)
 		}
-		_, _ = fmt.Fprintf(m.Term.Out, "  %s  %s  %s  %s  %s\n",
-			ui.ClipCell(sum.Tag, 16), ui.ClipCell(sum.ShortName, 6), ui.PadRight(strconv.Itoa(sum.Port), 6), ui.PadRight(strconv.Itoa(sum.UserCount), 4), outDisp)
+		rows = append(rows, []string{sum.Tag, sum.ShortName, strconv.Itoa(sum.Port), strconv.Itoa(sum.UserCount), outDisp})
 	}
+	m.Term.InboundTable(rows, 16)
 }
 
 // ShowNodeSummary renders a single inbound detail card using Protocol.Summarize + extra hooks.
