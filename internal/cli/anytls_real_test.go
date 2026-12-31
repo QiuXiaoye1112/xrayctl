@@ -15,43 +15,15 @@ import (
 
 	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/anytls"
+	"github.com/QiuXiaoye1112/xrayctl/internal/state"
 	wire "github.com/sagernet/sing-anytls"
 	M "github.com/sagernet/sing/common/metadata"
 	"github.com/sagernet/sing/common/uot"
 )
 
 func anyTLSProbes(t *testing.T, a *App, in map[string]any, cert string, srv *httptest.Server, echo net.PacketConn, payload []byte, check func(error)) trafficProbes {
-	p, s := a.Paths, a.Store
-	// Start the actual service entrypoint and wait for systemd-style readiness.
-	socket := p.TmpDir + "/ready"
-	ready, err := net.ListenPacket("unixgram", socket)
-	check(err)
-	t.Cleanup(func() { ready.Close() })
-	t.Setenv("NOTIFY_SOCKET", socket)
 	ctx := t.Context()
-	var stopFrontend func()
-	t.Cleanup(func() {
-		if stopFrontend != nil {
-			stopFrontend()
-		}
-	})
-	startFrontend := func(tag string) {
-		if stopFrontend != nil {
-			stopFrontend()
-			stopFrontend = nil
-		}
-		child, cancel := context.WithCancel(ctx)
-		done := make(chan error, 1)
-		go func() { done <- anytls.Run(child, s, tag) }()
-		stopFrontend = func() { cancel(); check(<-done) }
-		check(ready.SetReadDeadline(time.Now().Add(3 * time.Second)))
-		msg := make([]byte, 32)
-		size, _, err := ready.ReadFrom(msg)
-		check(err)
-		if string(msg[:size]) != "READY=1" {
-			t.Fatal("missing readiness notification")
-		}
-	}
+	startFrontend := frontendStarter(t, a, anytls.Run, check)
 	public, _ := jsonx.Int(in, "port")
 	roots := x509.NewCertPool()
 	pem, e := os.ReadFile(cert)
@@ -118,4 +90,39 @@ func anyTLSProbes(t *testing.T, a *App, in map[string]any, cert string, srv *htt
 		tcp: func(name string) bool { return tcp(clients[name]) },
 		udp: func(name string) bool { return udp(clients[name], name != "bob") },
 	}
+}
+
+func frontendStarter(t *testing.T, a *App, run func(context.Context, *state.Store, string) error, check func(error)) func(string) {
+	p, s := a.Paths, a.Store
+	// Start the actual service entrypoint and wait for systemd-style readiness.
+	socket := p.TmpDir + "/ready"
+	ready, err := net.ListenPacket("unixgram", socket)
+	check(err)
+	t.Cleanup(func() { ready.Close() })
+	t.Setenv("NOTIFY_SOCKET", socket)
+	ctx := t.Context()
+	var stopFrontend func()
+	t.Cleanup(func() {
+		if stopFrontend != nil {
+			stopFrontend()
+		}
+	})
+	startFrontend := func(tag string) {
+		if stopFrontend != nil {
+			stopFrontend()
+			stopFrontend = nil
+		}
+		child, cancel := context.WithCancel(ctx)
+		done := make(chan error, 1)
+		go func() { done <- run(child, s, tag) }()
+		stopFrontend = func() { cancel(); check(<-done) }
+		check(ready.SetReadDeadline(time.Now().Add(3 * time.Second)))
+		msg := make([]byte, 32)
+		size, _, err := ready.ReadFrom(msg)
+		check(err)
+		if string(msg[:size]) != "READY=1" {
+			t.Fatal("missing readiness notification")
+		}
+	}
+	return startFrontend
 }

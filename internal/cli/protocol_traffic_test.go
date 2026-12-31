@@ -116,7 +116,9 @@ func testProtocolTraffic(t *testing.T, id string) {
 	}()
 
 	probes := trafficProbes{}
-	if id == "anytls" {
+	if id == "tsubasa" {
+		probes = tsubasaProbes(t, a, in, srv, echo, payload, check)
+	} else if id == "anytls" {
 		probes = anyTLSProbes(t, a, in, cert, srv, echo, payload, check)
 	} else {
 		probes = coreProbes(t, a, in, cert, srv, echo, payload, port, check)

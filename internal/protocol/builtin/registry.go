@@ -7,6 +7,7 @@ import (
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/hysteria2"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/shadowsocks"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/socks"
+	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/tsubasa"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/vless"
 )
 
@@ -17,6 +18,7 @@ func NewRegistry() *protocol.Registry {
 	r.Register(anytls.NewProtocol())
 	r.Register(shadowsocks.NewProtocol())
 	r.Register(hysteria2.NewProtocol())
+	r.Register(tsubasa.NewProtocol())
 	r.Register(socks.NewProtocol())
 	r.Register(httpproto.NewProtocol())
 	return r

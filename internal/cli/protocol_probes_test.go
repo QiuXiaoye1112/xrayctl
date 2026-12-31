@@ -20,6 +20,7 @@ import (
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/hysteria2"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/shadowsocks"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/socks"
+	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/tsubasa"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/vless"
 )
 
@@ -36,6 +37,8 @@ func trafficInbound(t *testing.T, id, tag string, port func() int, cert, key str
 		switch id {
 		case "vless":
 			next = vless.BuildVLESS(tag, host, public, name, probeObject{"network": "raw", "security": "none"}, protocol.GenerateUUID(""))
+		case "tsubasa":
+			next = tsubasa.Build(tag, host, public, port(), probeObject{"email": name, "auth": password, "id": protocol.GenerateUUID("")})
 		case "anytls":
 			next = anytls.Build(tag, host, public, port(), cert, key, "any.test", probeObject{"email": name, "auth": password, "id": protocol.GenerateUUID("")})
 		case "shadowsocks":

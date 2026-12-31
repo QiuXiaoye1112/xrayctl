@@ -25,9 +25,9 @@ import (
 	"github.com/QiuXiaoye1112/xrayctl/internal/ui"
 )
 
-// The standalone AnyTLS frontend may use the three pinned protocol libraries.
+// Keep external wire libraries confined to their frontend and real probes.
 // Keep all other packages on the standard library and internal interfaces.
-func TestExternalDependenciesConfinedToAnyTLS(t *testing.T) {
+func TestExternalDependenciesConfinedToFrontends(t *testing.T) {
 	err := filepath.WalkDir(".", func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -45,10 +45,13 @@ func TestExternalDependenciesConfinedToAnyTLS(t *testing.T) {
 			if !strings.Contains(first, ".") || strings.HasPrefix(name, "github.com/QiuXiaoye1112/xrayctl/") {
 				continue
 			}
-			if filepath.Dir(path) == "protocol/anytls" || path == "cli/anytls_real_test.go" {
-				if name == "github.com/sagernet/sing-anytls" || strings.HasPrefix(name, "github.com/sagernet/sing/common/") || name == "github.com/sagernet/sing-vmess/vless" {
-					continue
-				}
+			anyTLS := filepath.Dir(path) == "protocol/anytls" || path == "cli/anytls_real_test.go"
+			tsubasa := filepath.Dir(path) == "protocol/tsubasa" || path == "cli/tsubasa_real_test.go"
+			if anyTLS && name == "github.com/sagernet/sing-anytls" || tsubasa && name == "github.com/metacubex/mihomo/transport/tsubasa" {
+				continue
+			}
+			if (anyTLS || tsubasa) && (strings.HasPrefix(name, "github.com/sagernet/sing/common/") || name == "github.com/sagernet/sing-vmess/vless") {
+				continue
 			}
 			t.Errorf("%s: unexpected external dependency %s", path, name)
 		}
@@ -65,6 +68,7 @@ func TestNoProtocolOrExtensionLeaksInCore(t *testing.T) {
 	}
 	alwaysForbiddenProtocols := map[string]bool{
 		"anytls":      true,
+		"tsubasa":     true,
 		"vless":       true,
 		"shadowsocks": true,
 		"hysteria":    true,

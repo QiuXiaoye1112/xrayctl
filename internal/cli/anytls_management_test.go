@@ -8,6 +8,7 @@ import (
 
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/anytls"
+	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/tsubasa"
 )
 
 func TestAnyTLSAndHopping(t *testing.T) {
@@ -36,6 +37,14 @@ func TestAnyTLSAndHopping(t *testing.T) {
 	if a.Ext.ValidatePortConflict(35000, ip, "tcp,udp", "", cfg, meta) == nil {
 		t.Fatal("UDP conflict accepted")
 	}
+	ts := tsubasa.Build("ts", ip, 35000, 20102, map[string]any{"email": "bob", "auth": "secret", "id": protocol.GenerateUUID("")})
+	if a.Ext.ValidatePortConflict(35000, ip, a.Protocols.SocketNetwork(ts), "", cfg, meta) == nil {
+		t.Fatal("Tsubasa overlaps hopping range")
+	}
+	cfg["inbounds"] = []any{ts}
+	if a.Hy2.CheckConflicts("30000-50000", "hy", ip, cfg, nil) == nil {
+		t.Fatal("hopping range overlaps Tsubasa")
+	}
 	cfg["inbounds"] = []any{at}
 	if err := a.Hy2.CheckConflicts("30000-50000", "hy", ip, cfg, nil); err != nil {
 		t.Fatal("reverse order", err)
@@ -45,7 +54,10 @@ func TestAnyTLSAndHopping(t *testing.T) {
 	}
 }
 
-func TestAnyTLSClientLifecycle(t *testing.T) {
+func TestAnyTLSClientLifecycle(t *testing.T)  { testFrontendClientLifecycle(t, "anytls") }
+func TestTsubasaClientLifecycle(t *testing.T) { testFrontendClientLifecycle(t, "tsubasa") }
+
+func testFrontendClientLifecycle(t *testing.T, scheme string) {
 	a, out, stderr := setupHy2HopApp(t, nil, nil)
 	a.Inbound.AfterConfigChange = nil
 	a.Platform.Runner = fixedSocketsRunner{}
@@ -58,12 +70,17 @@ func TestAnyTLSClientLifecycle(t *testing.T) {
 	}
 	cfg, err := a.Store.ReadConfig()
 	check(err)
-	cfg["inbounds"] = []any{anytls.Build("node", "127.0.0.1", 35000, 20101, cert, key, "example.test", map[string]any{"email": "alice", "auth": "one", "id": protocol.GenerateUUID("")})}
+	first := map[string]any{"email": "alice", "auth": "one", "id": protocol.GenerateUUID("")}
+	if scheme == "tsubasa" {
+		cfg["inbounds"] = []any{tsubasa.Build("node", "127.0.0.1", 35000, 20101, first)}
+	} else {
+		cfg["inbounds"] = []any{anytls.Build("node", "127.0.0.1", 35000, 20101, cert, key, "example.test", first)}
+	}
 	cfg, err = a.Traffic.PrepareConfig(cfg, "127.0.0.1:19005")
 	check(err)
 	check(a.Store.CommitInboundSet(cfg, "node", "example.test", nil))
 	unit := func(tag string) bool {
-		_, e := os.Stat(filepath.Join(a.Paths.SystemdUnitDir, "xrayctl-anytls-"+tag+".service"))
+		_, e := os.Stat(filepath.Join(a.Paths.SystemdUnitDir, "xrayctl-"+scheme+"-"+tag+".service"))
 		return e == nil
 	}
 	if !unit("node") {
@@ -77,20 +94,20 @@ func TestAnyTLSClientLifecycle(t *testing.T) {
 	if id == "" || id == a.Traffic.UserID(cfg, "node", "alice") {
 		t.Fatal("ambiguous user")
 	}
-	check(a.Inbound.RenameClient("node", "bob", "carol"))
-	check(a.Inbound.RotateClientCredential("node", "carol", true))
+	check(a.Inbound.RenameClient("node", "bob", "测试用户"))
+	check(a.Inbound.RotateClientCredential("node", "测试用户", true))
 	cfg, err = a.Store.ReadConfig()
 	check(err)
-	if a.Traffic.UserID(cfg, "node", "carol") != id {
+	if a.Traffic.UserID(cfg, "node", "测试用户") != id {
 		t.Fatal("identity changed")
 	}
 	out.Reset()
-	check(a.Share.PrintLinks("node", "carol"))
-	if !strings.Contains(out.String(), "anytls://") || strings.Contains(out.String(), "two@") || strings.Contains(out.String(), "one@") {
+	check(a.Share.PrintLinks("node", "测试用户"))
+	if !strings.Contains(out.String(), scheme+"://") || strings.Contains(out.String(), "two@") || strings.Contains(out.String(), "one@") {
 		t.Fatal("stale or unfiltered share")
 	}
-	check(a.Inbound.DeleteClient("node", "carol", true))
-	if a.Inbound.ClientLabelExists("node", "carol") || !a.Inbound.ClientLabelExists("node", "alice") {
+	check(a.Inbound.DeleteClient("node", "测试用户", true))
+	if a.Inbound.ClientLabelExists("node", "测试用户") || !a.Inbound.ClientLabelExists("node", "alice") {
 		t.Fatal("wrong user removed")
 	}
 	check(a.Inbound.Rename("node", "moved"))

@@ -16,6 +16,7 @@ import (
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/hysteria2"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/shadowsocks"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/socks"
+	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/tsubasa"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/vless"
 	"github.com/QiuXiaoye1112/xrayctl/internal/state"
 	"github.com/QiuXiaoye1112/xrayctl/internal/ui"
@@ -51,11 +52,12 @@ func TestShareLinksAllProtocolsAndSubscription(t *testing.T) {
 	vl := vless.BuildVLESS("vl", "::", 443, "alice", map[string]any{"network": "raw", "security": "none"}, "123e4567-e89b-12d3-a456-426614174000")
 	ss, _ := shadowsocks.BuildShadowsocks("ss", "127.0.0.1", 18388, "alice", "tcp", k1, k2)
 	hy, _ := hysteria2.BuildHysteria("hy", "0.0.0.0", 44444, "alice", "hypw", "/tmp/c.pem", "/tmp/k.pem", "hy.example.com", "50", "100")
+	ts := tsubasa.Build("ts", "::", 46000, 17890, map[string]any{"email": "测试", "auth": "ts-secret", "id": "123e4567-e89b-12d3-a456-426614174010"})
 	sk, _ := socks.BuildSOCKS("sk", "0.0.0.0", 1080, "alice", "skpw")
 	ht, _ := httpproto.BuildHTTP("ht", "0.0.0.0", 8080, "alice", "htpw")
 
 	cfg, _ := store.ReadConfig()
-	cfg["inbounds"] = []any{vl, ss, hy, sk, ht}
+	cfg["inbounds"] = []any{vl, ss, hy, ts, sk, ht}
 	if err := store.WriteConfigAtomic(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -67,6 +69,7 @@ func TestShareLinksAllProtocolsAndSubscription(t *testing.T) {
 			"obfs": shadowsocks.BuildObfsMeta("ss", "bing.com", "0.0.0.0", 8388, 18388, true),
 		},
 		"hy": map[string]any{"host": "hy.example.com", "hy2HopRange": "30000-31000"},
+		"ts": map[string]any{"host": "ts.example.com"},
 		"sk": map[string]any{"host": "1.2.3.4"},
 		"ht": map[string]any{"host": "1.2.3.4"},
 	}
@@ -78,6 +81,7 @@ func TestShareLinksAllProtocolsAndSubscription(t *testing.T) {
 		"vl": "vless://123e4567-e89b-12d3-a456-426614174000@[2001:db8::1]:443",
 		"ss": "plugin=obfs-local",
 		"hy": "hy.example.com:30000-31000?sni=hy.example.com",
+		"ts": "tsubasa://ts-secret@ts.example.com:46000",
 		"sk": "socks5://",
 		"ht": "http://",
 	}
@@ -92,11 +96,11 @@ func TestShareLinksAllProtocolsAndSubscription(t *testing.T) {
 	}
 
 	out.Reset()
-	if err := gen.PrintSubscription("vl"); err != nil {
+	if err := gen.PrintSubscription(""); err != nil {
 		t.Fatalf("PrintSubscription: %v", err)
 	}
 	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(out.String()))
-	if err != nil || !strings.Contains(string(decoded), "vless://") {
+	if err != nil || !strings.Contains(string(decoded), "vless://") || !strings.Contains(string(decoded), checks["ts"]) || strings.Contains(string(decoded), "17890") {
 		t.Fatalf("invalid base64 subscription: %q (%v)", out.String(), err)
 	}
 }

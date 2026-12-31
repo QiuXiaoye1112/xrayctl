@@ -25,6 +25,7 @@ import (
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/builtin"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/hysteria2"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/shadowsocks"
+	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/tsubasa"
 	"github.com/QiuXiaoye1112/xrayctl/internal/service"
 	"github.com/QiuXiaoye1112/xrayctl/internal/share"
 	"github.com/QiuXiaoye1112/xrayctl/internal/state"
@@ -72,7 +73,8 @@ func NewApp(paths *config.Paths, plat *platform.Manager, term *ui.Terminal) *App
 	hy2Mgr := hysteria2.New(paths, plat, store, term, protoReg, extReg)
 	extReg.Register(obfsMgr)
 	extReg.Register(hy2Mgr)
-	extReg.Register(&anytls.Manager{Store: store})
+	extReg.Register(anytls.NewManager(store))
+	extReg.Register(tsubasa.NewManager(store))
 
 	inbMgr := inbound.New(paths, plat, store, term, protoReg, extReg)
 	shareGen := share.New(paths, store, inbMgr, term, protoReg)
@@ -279,7 +281,7 @@ func (a *App) Dispatch(args []string) int {
 	// helpers started synchronously by a transaction must not lock recursively.
 	switch cmd {
 	case "menu", "help", "-h", "--help", "version", "-v", "--version", "logs",
-		"internal-anytls-serve", "internal-obfs-serve", "internal-hy2-hop-restore", "internal-hy2-hop-clear", "internal-traffic-watch":
+		"internal-anytls-serve", "internal-tsubasa-serve", "internal-obfs-serve", "internal-hy2-hop-restore", "internal-hy2-hop-clear", "internal-traffic-watch":
 	default:
 		lock, err := a.managementLock()
 		if err != nil {
@@ -348,6 +350,10 @@ func (a *App) Dispatch(args []string) int {
 		return fail(a.Service.ManageBBR())
 	case "obfs":
 		return a.dispatchObfs(args, fail)
+	case "internal-tsubasa-serve":
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return fail(tsubasa.Run(ctx, a.Store, arg(0)))
 	case "internal-anytls-serve":
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()

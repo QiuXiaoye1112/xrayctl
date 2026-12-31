@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
+	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/frontend"
 	wire "github.com/sagernet/sing-anytls"
 	"github.com/sagernet/sing-vmess/vless"
 	"github.com/sagernet/sing/common/auth"
@@ -93,7 +94,7 @@ type Server struct {
 }
 
 func Listen(in object) (*Server, error) {
-	if err := (inbound{}).ValidateInbound(in); err != nil {
+	if err := NewProtocol().ValidateInbound(in); err != nil {
 		return nil, err
 	}
 	port, _ := jsonx.Int(in, "port")
@@ -105,7 +106,7 @@ func Listen(in object) (*Server, error) {
 	}
 	var users []*vless.Client
 	var passwords []string
-	for _, raw := range clients(in) {
+	for _, raw := range frontend.Clients(in) {
 		c := raw.(object)
 		user, err := vless.NewClient(jsonx.String(c, "id"), "", logger.NOP())
 		if err != nil {
