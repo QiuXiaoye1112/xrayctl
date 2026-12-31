@@ -116,14 +116,16 @@ func testProtocolTraffic(t *testing.T, id string) {
 	}()
 
 	probes := trafficProbes{}
-	if id == "tsubasa" {
+	if id == "naive" {
+		probes = naiveProbes(t, a, in, cert, srv, payload, check)
+	} else if id == "tsubasa" {
 		probes = tsubasaProbes(t, a, in, srv, echo, payload, check)
 	} else if id == "anytls" {
 		probes = anyTLSProbes(t, a, in, cert, srv, echo, payload, check)
 	} else {
 		probes = coreProbes(t, a, in, cert, srv, echo, payload, port, check)
 	}
-	if probes.tcp == nil || (id != "http" && probes.udp == nil) {
+	if probes.tcp == nil || (id != "http" && id != "naive" && probes.udp == nil) {
 		t.Fatal("missing traffic probe")
 	}
 	if probes.restart != nil {

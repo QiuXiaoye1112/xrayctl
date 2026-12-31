@@ -4,11 +4,11 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
-	"log"
+
 	"net"
 	"strconv"
 	"sync"
-	"sync/atomic"
+
 	"time"
 
 	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
@@ -86,11 +86,10 @@ func (r relay) NewConnectionEx(ctx context.Context, stream net.Conn, src, dst M.
 }
 
 type Server struct {
-	listener  net.Listener
-	wire      *wire.MultiService[*vless.Client]
-	config    *tls.Config
-	cert, key string
-	pair      atomic.Pointer[tls.Certificate]
+	listener net.Listener
+	wire     *wire.MultiService[*vless.Client]
+	config   *tls.Config
+	watch    func(context.Context)
 }
 
 func Listen(in object) (*Server, error) {
@@ -119,26 +118,15 @@ func Listen(in object) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{wire: service}
-	s.cert, s.key = certFiles(in)
-	if err := s.reload(); err != nil {
+	s.config, s.watch, err = frontend.TLSConfig(in)
+	if err != nil {
 		return nil, err
 	}
-	s.config = &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: jsonx.StringSlice(jsonx.MapAt(in, "streamSettings", "tlsSettings"), "alpn"),
-		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return s.pair.Load(), nil }}
 	s.listener, err = net.Listen("tcp", net.JoinHostPort(jsonx.String(in, "listen"), strconv.Itoa(port)))
 	if err != nil {
 		return nil, err
 	}
 	return s, nil
-}
-
-func (s *Server) reload() error {
-	pair, err := tls.LoadX509KeyPair(s.cert, s.key)
-	if err != nil {
-		return err
-	}
-	s.pair.Store(&pair)
-	return nil
 }
 
 func (s *Server) Serve(ctx context.Context) error {
@@ -152,18 +140,7 @@ func (s *Server) Serve(ctx context.Context) error {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		ticker := time.NewTicker(5 * time.Minute)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				if err := s.reload(); err != nil {
-					log.Printf("AnyTLS 证书重载失败，保留上次可用证书：%v", err)
-				}
-			}
-		}
+		s.watch(ctx)
 	}()
 	for {
 		conn, err := s.listener.Accept()

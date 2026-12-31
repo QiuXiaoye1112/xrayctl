@@ -18,6 +18,7 @@ import (
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/anytls"
 	httpproto "github.com/QiuXiaoye1112/xrayctl/internal/protocol/http"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/hysteria2"
+	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/naive"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/shadowsocks"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/socks"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/tsubasa"
@@ -41,6 +42,8 @@ func trafficInbound(t *testing.T, id, tag string, port func() int, cert, key str
 			next = tsubasa.Build(tag, host, public, port(), probeObject{"email": name, "auth": password, "id": protocol.GenerateUUID("")})
 		case "anytls":
 			next = anytls.Build(tag, host, public, port(), cert, key, "any.test", probeObject{"email": name, "auth": password, "id": protocol.GenerateUUID("")})
+		case "naive":
+			next = naive.Build(tag, host, public, port(), cert, key, "any.test", probeObject{"email": name, "auth": password, "id": protocol.GenerateUUID("")})
 		case "shadowsocks":
 			next, err = shadowsocks.BuildShadowsocks(tag, host, public, name, "tcp,udp", "", "")
 		case "hysteria":

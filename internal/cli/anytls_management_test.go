@@ -8,6 +8,7 @@ import (
 
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/anytls"
+	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/naive"
 	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/tsubasa"
 )
 
@@ -54,6 +55,7 @@ func TestAnyTLSAndHopping(t *testing.T) {
 	}
 }
 
+func TestNaiveClientLifecycle(t *testing.T)   { testFrontendClientLifecycle(t, "naive") }
 func TestAnyTLSClientLifecycle(t *testing.T)  { testFrontendClientLifecycle(t, "anytls") }
 func TestTsubasaClientLifecycle(t *testing.T) { testFrontendClientLifecycle(t, "tsubasa") }
 
@@ -74,7 +76,11 @@ func testFrontendClientLifecycle(t *testing.T, scheme string) {
 	if scheme == "tsubasa" {
 		cfg["inbounds"] = []any{tsubasa.Build("node", "127.0.0.1", 35000, 20101, first)}
 	} else {
-		cfg["inbounds"] = []any{anytls.Build("node", "127.0.0.1", 35000, 20101, cert, key, "example.test", first)}
+		build := anytls.Build
+		if scheme == "naive" {
+			build = naive.Build
+		}
+		cfg["inbounds"] = []any{build("node", "127.0.0.1", 35000, 20101, cert, key, "example.test", first)}
 	}
 	cfg, err = a.Traffic.PrepareConfig(cfg, "127.0.0.1:19005")
 	check(err)
@@ -103,7 +109,11 @@ func testFrontendClientLifecycle(t *testing.T, scheme string) {
 	}
 	out.Reset()
 	check(a.Share.PrintLinks("node", "测试用户"))
-	if !strings.Contains(out.String(), scheme+"://") || strings.Contains(out.String(), "two@") || strings.Contains(out.String(), "one@") {
+	linkScheme := scheme
+	if scheme == "naive" {
+		linkScheme = "naive+https"
+	}
+	if !strings.Contains(out.String(), linkScheme+"://") || strings.Contains(out.String(), "two@") || strings.Contains(out.String(), "one@") {
 		t.Fatal("stale or unfiltered share")
 	}
 	check(a.Inbound.DeleteClient("node", "测试用户", true))

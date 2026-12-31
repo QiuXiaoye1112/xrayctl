@@ -19,9 +19,10 @@ func TestManagedTLSWizard(t *testing.T) {
 	}
 	for _, tc := range []struct{ protocol, host, input string }{
 		{"anytls", "127.0.0.1", "2\ny\ntest\n\nalice\npassword\n"},
+		{"naive", "127.0.0.1", "3\ny\ntest\n\nalice\npassword\n"},
 		{"vless", "127.0.0.1", "1\n2\n1\ny\ntest\n\nalice\n"},
-		{"hysteria2", "::1", "4\ny\ntest\n1\n\nalice\npassword\n\n\n"},
-		{"hysteria2-hopping", "::1", "4\ny\ntest\n2\n\n\nalice\npassword\n\n\n"},
+		{"hysteria2", "::1", "5\ny\ntest\n1\n\nalice\npassword\n\n\n"},
+		{"hysteria2-hopping", "::1", "5\ny\ntest\n2\n\n\nalice\npassword\n\n\n"},
 	} {
 		t.Run(tc.protocol, func(t *testing.T) {
 			if tc.host == "::1" {
@@ -34,7 +35,7 @@ func TestManagedTLSWizard(t *testing.T) {
 			app, out, stderr := newTestApp(t)
 			app.Hy2.Platform = platform.New(app.Paths, stubRunner{}) // Isolate firewall probes from the real Xray config check.
 			app.Paths.LogDir = t.TempDir()
-			if tc.protocol == "anytls" {
+			if tc.protocol == "anytls" || tc.protocol == "naive" {
 				app.Paths.SystemdUnitDir = t.TempDir()
 				app.Paths.QuickCommand = "/usr/local/sbin/xrayctl"
 				app.Store.Platform = platform.New(app.Paths, stubRunner{})
@@ -95,7 +96,7 @@ func TestManagedTLSWizard(t *testing.T) {
 			}
 			check(app.Store.CommitInboundSet(cfg, "test", res.Host, res.MetaPatch))
 			check(app.Share.PrintLinks("test", ""))
-			if !strings.Contains(out.String(), "@"+net.JoinHostPort(tc.host, "")) || !strings.Contains(out.String(), "sni="+url.QueryEscape(tc.host)) {
+			if !strings.Contains(out.String(), "@"+net.JoinHostPort(tc.host, "")) || (tc.protocol != "naive" && !strings.Contains(out.String(), "sni="+url.QueryEscape(tc.host))) || (tc.protocol == "naive" && !strings.Contains(out.String(), "naive+https://alice:password@")) {
 				t.Fatal(out.String())
 			}
 		})

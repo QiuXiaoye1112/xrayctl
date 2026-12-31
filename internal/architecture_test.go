@@ -50,7 +50,7 @@ func TestExternalDependenciesConfinedToFrontends(t *testing.T) {
 			if anyTLS && name == "github.com/sagernet/sing-anytls" || path == "cli/tsubasa_real_test.go" && name == "github.com/metacubex/mihomo/transport/tsubasa" {
 				continue
 			}
-			if (anyTLS || tsubasa) && (strings.HasPrefix(name, "github.com/sagernet/sing/common/") || name == "github.com/sagernet/sing-vmess/vless") {
+			if (anyTLS || tsubasa || filepath.Dir(path) == "protocol/naive") && (strings.HasPrefix(name, "github.com/sagernet/sing/common/") || name == "github.com/sagernet/sing-vmess/vless") {
 				continue
 			}
 			t.Errorf("%s: unexpected external dependency %s", path, name)
@@ -68,6 +68,7 @@ func TestNoProtocolOrExtensionLeaksInCore(t *testing.T) {
 	}
 	alwaysForbiddenProtocols := map[string]bool{
 		"anytls":      true,
+		"naive":       true,
 		"tsubasa":     true,
 		"vless":       true,
 		"shadowsocks": true,

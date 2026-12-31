@@ -54,5 +54,5 @@ xrayctl - Xray Linux 管理脚本
   xrayctl obfs [status|logs|install|uninstall] 管理 HTTP 混淆组件
   xrayctl version
 
-支持协议: VLESS、AnyTLS、SS2022、Hysteria2、Tsubasa、SOCKS5、HTTP
+支持协议: VLESS、AnyTLS、NaiveProxy、SS2022、Hysteria2、Tsubasa、SOCKS5、HTTP
 支持传输: RAW、XHTTP、WebSocket、QUIC (Hysteria2)；支持 TLS 和 REALITY。
