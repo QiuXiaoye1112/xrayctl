@@ -2,7 +2,7 @@
 
 Go 静态单二进制 Xray Linux CLI 管理工具（`CGO_ENABLED=0`），支持 systemd 与 Alpine/OpenRC（仅 Linux AMD64）。每次配置变更先校验再原子提交，重启失败自动回滚。
 
-当前版本：`1.2.0` · Alpine 说明见 [alpine/README.md](alpine/README.md)
+当前版本：`1.2.1` · Alpine 说明见 [alpine/README.md](alpine/README.md)
 
 ## 安装
 
@@ -67,4 +67,4 @@ xrayctl config check|show|edit  /  xrayctl backup|restore  /  xrayctl bbr
 
 ## 许可
 
-本项目包含 [Mihomo 的 Tsubasa 协议库](https://github.com/MetaCubeX/mihomo/tree/5b5893115515/transport/tsubasa)、[sing-anytls](https://github.com/SagerNet/sing-anytls/tree/3d7db6ab4eb1)、[sing](https://github.com/SagerNet/sing/tree/v0.8.14) 和 [sing-vmess](https://github.com/SagerNet/sing-vmess/tree/v0.2.8)，按 [GNU GPL v3 或更高版本](COPYING) 分发；对应源码与依赖许可打包于发布页的 `xrayctl-1.2.0.zip`。
+本项目包含 [Mihomo 的 Tsubasa 协议库](https://github.com/MetaCubeX/mihomo/tree/5b5893115515/transport/tsubasa)、[sing-anytls](https://github.com/SagerNet/sing-anytls/tree/3d7db6ab4eb1)、[sing](https://github.com/SagerNet/sing/tree/v0.8.14) 和 [sing-vmess](https://github.com/SagerNet/sing-vmess/tree/v0.2.8)，按 [GNU GPL v3 或更高版本](COPYING) 分发；对应源码与依赖许可打包于发布页的 `xrayctl-1.2.1.zip`。

@@ -667,6 +667,7 @@ func (m *Manager) Issue(domain, email string) error {
 			return err
 		}
 	}
+	m.Term.Info("正在签发证书中...")
 	if err := m.EnsureCertbotEnvironment(); err != nil {
 		return err
 	}
