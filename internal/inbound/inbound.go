@@ -947,6 +947,13 @@ func (m *Manager) ModifyTransport(tag string) error {
 	}
 	effListen, effPort := m.EffectiveSocket(inb, meta)
 	ectx := &protocol.EditContext{
+		UpdateShareMeta: func(patch map[string]any) error {
+			return m.Store.CommitMetadata(func(meta map[string]any) error {
+				cur := jsonx.EnsureMap(jsonx.EnsureMap(meta, "inbounds"), tag)
+				jsonx.MergePatch(cur, patch)
+				return nil
+			})
+		},
 		Term:                 m.Term,
 		Tag:                  tag,
 		Inbound:              inb,

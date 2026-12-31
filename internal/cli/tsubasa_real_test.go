@@ -21,6 +21,9 @@ func tsubasaProbes(t *testing.T, a *App, in probeObject, srv *httptest.Server, e
 		pc, err := net.ListenPacket("udp4", "127.0.0.1:0")
 		return pc, &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port}, err
 	}
+	// Exercise the two client formats on successive frontend starts.
+	modes := []wire.Config{{}, {Look: "quic", TwoKeys: true}}
+	round := -1
 	var users map[string]*wire.Client
 	client := func(name string) *wire.Client {
 		if name == "carol" {
@@ -29,7 +32,9 @@ func tsubasaProbes(t *testing.T, a *App, in probeObject, srv *httptest.Server, e
 		if c := users[name]; c != nil {
 			return c
 		}
-		c, e := wire.NewClient(wire.Config{Password: "secret-" + name}, []wire.ServerDialer{{Dial: dial, Port: uint16(port)}})
+		opts := modes[round%len(modes)]
+		opts.Password = "secret-" + name
+		c, e := wire.NewClient(opts, []wire.ServerDialer{{Dial: dial, Port: uint16(port)}})
 		check(e)
 		t.Cleanup(func() { c.Close() })
 		users[name] = c
@@ -57,6 +62,7 @@ func tsubasaProbes(t *testing.T, a *App, in probeObject, srv *httptest.Server, e
 			for _, c := range users {
 				c.Close()
 			}
+			round++
 			start(tag)
 			users = map[string]*wire.Client{}
 			ctx, cancel := context.WithTimeout(t.Context(), time.Second)

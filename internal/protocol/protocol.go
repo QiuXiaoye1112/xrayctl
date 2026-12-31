@@ -114,6 +114,7 @@ type WizardContext struct {
 
 // EditContext supplies helpers for transport/security editing.
 type EditContext struct {
+	UpdateShareMeta      func(patch map[string]any) error
 	Term                 *ui.Terminal
 	Tag                  string
 	Inbound              map[string]any

@@ -15,7 +15,7 @@ import (
 func TestWizardBackendAndShare(t *testing.T) {
 	p := NewProtocol()
 	term := ui.NewDefault()
-	term.In = strings.NewReader("a+b:@ /?\n")
+	term.In = strings.NewReader("2\na+b:@ /?\n")
 	term.Out = io.Discard
 	res, err := p.Wizard(&protocol.WizardContext{
 		Term:      term,
@@ -45,6 +45,9 @@ func TestWizardBackendAndShare(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(modes) != 2 || modes[0].id != "none" || res.MetaPatch[modeKey] != "quic" {
+		t.Fatal("unexpected choices or metadata", res.MetaPatch)
+	}
 	in := res.Inbound
 	reg := protocol.NewRegistry()
 	reg.Register(p)
@@ -65,12 +68,12 @@ func TestWizardBackendAndShare(t *testing.T) {
 	if err = reg.DecodeConfig(disk); err != nil || !jsonx.Equal(cfg, disk) {
 		t.Fatal("roundtrip", err)
 	}
-	_, _, links, err := p.ShareLinks(&protocol.ShareContext{Inbound: in, Tag: "node", Filter: "测试用户", URIHost: "[::1]", SharePort: 8443})
+	_, _, links, err := p.ShareLinks(&protocol.ShareContext{Meta: object{"inbounds": object{"node": res.MetaPatch}}, Inbound: in, Tag: "node", Filter: "测试用户", URIHost: "[::1]", SharePort: 8443})
 	if err != nil || len(links) != 1 {
 		t.Fatal(err)
 	}
 	u, err := url.Parse(links[0].URI)
-	if err != nil || u.Scheme != "tsubasa" || u.User.Username() != "a+b:@ /?" || u.Host != "[::1]:8443" || u.Fragment != "node-测试用户" || u.RawQuery != "" {
+	if err != nil || u.Scheme != "tsubasa" || u.User.Username() != "a+b:@ /?" || u.Host != "[::1]:8443" || u.Fragment != "node-测试用户" || u.RawQuery != "look=quic&hello=browser" {
 		t.Fatal("invalid link", err)
 	}
 }
