@@ -1,5 +1,7 @@
 # xrayctl 非交互命令
 
+从 v1.2.6 起，直接用 `xrayctl help all` 读取完整内置帮助。按需查询可用 `xrayctl help inbound add naive` 或 `xrayctl traffic user usage --help`，追加 `--json` 可读取结果中的 `output`。
+
 适用于 xrayctl v1.2.5 及以上版本。先运行 `xrayctl inbound --help` 确认实际安装版本支持 `inbound website`。
 
 ## 给自动化工具的约定

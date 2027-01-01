@@ -45,9 +45,8 @@ func (a *App) Dispatch(argv []string) (code int) {
 			}
 		}()
 	}
-	if slices.Contains(argv, "--help") || slices.Contains(argv, "-h") || len(argv) > 0 && argv[0] == "help" {
-		a.commandHelp(argv)
-		return 0
+	if helpRequested(argv) {
+		return a.commandHelp(argv)
 	}
 	var args []string
 	batch := &ui.Batch{Values: map[string]string{}, JSON: slices.Contains(argv, "--json")}
@@ -98,9 +97,7 @@ func (a *App) Dispatch(argv []string) (code int) {
 		return 1
 	}
 	if a.Store.Preview {
-		switch key {
-		case "inbound transport", "inbound website", "inbound modify", "inbound cert", "inbound bandwidth", "inbound hopping", "inbound add", "client add", "outbound add", "outbound modify":
-		default:
+		if !supportsPreview(key) {
 			t.Error("该命令暂不支持 --dry-run，未执行")
 			return 1
 		}
@@ -313,37 +310,3 @@ func prepare(key string, p []string, b *ui.Batch) error {
 	}
 	return nil
 }
-
-func (a *App) commandHelp(argv []string) {
-	var path []string
-	for _, s := range argv {
-		if s != "help" && !strings.HasPrefix(s, "-") {
-			path = append(path, s)
-		}
-	}
-	if len(path) == 0 {
-		a.ShowHelp()
-		return
-	}
-	var buf bytes.Buffer
-	out := a.Term.Out
-	a.Term.Out = &buf
-	a.ShowHelp()
-	a.Term.Out = out
-	for _, line := range strings.Split(buf.String(), "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "xrayctl "+path[0]) {
-			fmt.Fprintln(out, line)
-		}
-	}
-	fmt.Fprintln(out, optionsHelp)
-}
-
-const optionsHelp = `全局选项：--non-interactive 禁止询问；--json 输出结果；--help 查看分组帮助。
-  --dry-run 仅预检 inbound add/modify/transport/website/cert/hopping/bandwidth、client add、outbound add/modify。
-  新增入站协议：vless、naive、anytls、hy2、ss2022、tsubasa、http、socks5。
-  监听参数：--tag 标签 --address 本机IP --port 端口 --user 用户 --password-file 文件或-
-  TLS：--cert 托管标识 或 --cert-file 证书 --key-file 私钥，可选 --sni 域名。
-  VLESS：--security none|tls|reality --network raw|xhttp|ws [--path 路径] [--target 主机:端口]
-  Naive：--website builtin|URL；HY2：--range 起止端口 --up Mbps --down Mbps
-  SS2022：--obfs on|off [--obfs-host 域名]；Tsubasa：--mode none|quic
-  密码使用单行文件，- 表示标准输入。仅明确支持的操作接受 --yes。`
