@@ -40,9 +40,13 @@ func cycleUsage(u map[string]any, start string) int64 {
 }
 
 func (m *Manager) EditDefaultPeriod() error {
+	return m.SetDefaultPeriod("", "")
+}
+
+func (m *Manager) SetDefaultPeriod(dayArg, timeArg string) error {
 	doc := jsonx.ReadObjectOrEmpty(m.Paths.TrafficFile)
 	day, clock := DefaultPeriod(doc)
-	day, clock, err := m.resetSchedule(day, clock, "", "", true)
+	day, clock, err := m.resetSchedule(day, clock, dayArg, timeArg, dayArg == "")
 	if err != nil {
 		return err
 	}

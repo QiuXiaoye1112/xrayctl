@@ -842,14 +842,42 @@ func (m *Manager) BBRStateSummary() string {
 
 // DisableBBR reverts xrayctl-managed BBR settings.
 func (m *Manager) DisableBBR() error {
-	_ = os.Remove(m.Paths.BBRConfig)
+	if err := os.Remove(m.Paths.BBRConfig); err != nil && !os.IsNotExist(err) {
+		return err
+	}
 	_ = m.Store.MetaResourceRemoveExisting("bbrConfig")
-	_ = os.WriteFile("/proc/sys/net/ipv4/tcp_congestion_control", []byte("cubic\n"), 0o644)
-	return nil
+	return os.WriteFile("/proc/sys/net/ipv4/tcp_congestion_control", []byte("cubic\n"), 0o644)
 }
 
 // ManageBBR interactively toggles Linux TCP BBR.
 func (m *Manager) ManageBBR() error {
+	enable := m.BBRStateSummary() != "已启用"
+	prompt := "当前已启用 BBR，是否关闭？"
+	if enable {
+		prompt = "启用 TCP BBR（含 fq 队列调度）？"
+	}
+	ok, err := m.Term.Confirm(prompt, true)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		m.Term.Info("已取消。")
+		return nil
+	}
+	return m.SetBBR(enable)
+}
+
+// SetBBR applies a target state, so repeating a script cannot toggle it back.
+func (m *Manager) SetBBR(enable bool) error {
+	state := m.BBRStateSummary()
+	if state == "不可用" {
+		return errors.New("当前内核未暴露 TCP 拥塞控制接口")
+	}
+	if !enable && state != "已启用" {
+		if _, err := os.Stat(m.Paths.BBRConfig); os.IsNotExist(err) {
+			return nil
+		}
+	}
 	avail, err := os.ReadFile("/proc/sys/net/ipv4/tcp_available_congestion_control")
 	if err != nil {
 		return fmt.Errorf("当前内核未暴露 TCP 拥塞控制接口，无法在此容器内管理 BBR：%w", err)
@@ -860,35 +888,26 @@ func (m *Manager) ManageBBR() error {
 	if !strings.Contains(" "+strings.TrimSpace(string(avail))+" ", " bbr ") {
 		return fmt.Errorf("当前内核不支持 BBR。可用算法：%s", strings.TrimSpace(string(avail)))
 	}
-	state := m.BBRStateSummary()
-	if state == "已启用" {
-		ok, err := m.Term.Confirm("当前已启用 BBR，是否关闭？", true)
-		if err != nil {
+	if !enable {
+		if err := m.DisableBBR(); err != nil {
 			return err
 		}
-		if !ok {
-			m.Term.Info("已取消。")
-			return nil
-		}
-		_ = m.DisableBBR()
 		m.Term.Info("BBR 已关闭。")
 		return nil
 	}
-	ok, err := m.Term.Confirm("启用 TCP BBR（含 fq 队列调度）？", true)
-	if err != nil {
+	if err := os.MkdirAll(filepath.Dir(m.Paths.BBRConfig), 0o755); err != nil {
 		return err
 	}
-	if !ok {
-		m.Term.Info("已取消。")
-		return nil
-	}
-	_ = os.MkdirAll(filepath.Dir(m.Paths.BBRConfig), 0o755)
 	content := "net.core.default_qdisc=fq\nnet.ipv4.tcp_congestion_control=bbr\n"
 	if err := os.WriteFile(m.Paths.BBRConfig, []byte(content), 0o644); err != nil {
 		return err
 	}
-	_, _ = m.Platform.Run("sysctl", "-p", m.Paths.BBRConfig)
-	_ = m.Store.MetaResourceRegister("bbrConfig", m.Paths.BBRConfig)
+	if _, err := m.Platform.Run("sysctl", "-p", m.Paths.BBRConfig); err != nil {
+		return err
+	}
+	if err := m.Store.MetaResourceRegister("bbrConfig", m.Paths.BBRConfig); err != nil {
+		return err
+	}
 	m.Term.Info("BBR 已启用。")
 	return nil
 }

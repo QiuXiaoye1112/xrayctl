@@ -95,8 +95,7 @@ func coreProbes(t *testing.T, a *App, in probeObject, cert string, srv *httptest
 		outbound := probeObject{"protocol": id, "settings": server}
 		switch id {
 		case "socks":
-			server["users"] = []any{probeObject{"user": name, "pass": password(name)}}
-			outbound["settings"] = probeObject{"servers": []any{server}}
+			server["user"], server["pass"] = name, password(name)
 		case "hysteria":
 			server["version"] = 2
 			outbound["streamSettings"] = probeObject{"network": "hysteria", "security": "tls", "hysteriaSettings": probeObject{"version": 2, "auth": password(name)}, "tlsSettings": probeObject{"serverName": "any.test", "alpn": []any{"h3"}, "certificates": []any{probeObject{"usage": "verify", "certificateFile": cert}}}}
@@ -112,7 +111,6 @@ func coreProbes(t *testing.T, a *App, in probeObject, cert string, srv *httptest
 			} else {
 				server["method"] = shadowsocks.SS2022Method
 				server["password"] = jsonx.String(settings, "password") + ":" + jsonx.String(user, "password")
-				outbound["settings"] = probeObject{"servers": []any{server}}
 			}
 		default:
 			t.Fatalf("missing wire client for %q", id)

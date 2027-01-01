@@ -195,13 +195,13 @@ func BuildObfsMeta(tag, obfsHost, listen string, port, localPort int, dualStack 
 
 func (shadowsocksProtocol) Wizard(ctx *protocol.WizardContext) (*protocol.InboundBuildResult, error) {
 	ctx.Term.WizardStep(2, 4, "HTTP 混淆设置")
-	obfsChoice, err := ctx.Term.Choose("HTTP 混淆 (simple-obfs)", "关闭", "开启")
+	obfsChoice, err := ctx.Term.Select("obfs", "HTTP 混淆 (simple-obfs)", []string{"off", "on"}, "关闭", "开启")
 	if err != nil {
 		return nil, err
 	}
 	obfsHost := ""
 	if obfsChoice == 2 {
-		obfsHost, err = ctx.Term.PromptValidated("混淆域名 (obfs-host)", "", validate.Domain, "混淆域名格式无效，请重新输入。")
+		obfsHost, err = ctx.Term.Field("obfs-host").PromptValidated("混淆域名 (obfs-host)", "", validate.Domain, "混淆域名格式无效，请重新输入。")
 		if err != nil {
 			return nil, err
 		}
@@ -245,13 +245,16 @@ func (shadowsocksProtocol) Wizard(ctx *protocol.WizardContext) (*protocol.Inboun
 func (shadowsocksProtocol) ModifyTransport(ctx *protocol.EditContext) error {
 	existingObfs := obfsMeta(ctx.Meta, ctx.Tag)
 	wasObfs := existingObfs != nil
-	choice, err := ctx.Term.Choose("HTTP 混淆 (simple-obfs)", "关闭", "开启")
+	choice, err := ctx.Term.Select("obfs", "HTTP 混淆 (simple-obfs)", []string{"off", "on"}, "关闭", "开启")
 	if err != nil {
 		return err
 	}
 	if choice == 2 {
-		obfsHost, err := ctx.Term.PromptValidated("混淆域名 (obfs-host)", "", validate.Domain, "混淆域名格式无效，请重新输入。")
+		obfsHost, err := ctx.Term.Field("obfs-host").PromptValidated("混淆域名 (obfs-host)", "", validate.Domain, "混淆域名格式无效，请重新输入。")
 		if err != nil {
+			return err
+		}
+		if err := ctx.Term.CheckAnswers(); err != nil {
 			return err
 		}
 		if ctx.EnsureObfsInstalled != nil {
@@ -295,6 +298,9 @@ func (shadowsocksProtocol) ModifyTransport(ctx *protocol.EditContext) error {
 		return nil
 	}
 
+	if err := ctx.Term.CheckAnswers(); err != nil {
+		return err
+	}
 	if !wasObfs {
 		ctx.Term.Info("该入站当前未开启 HTTP 混淆，配置未变更。")
 		return nil

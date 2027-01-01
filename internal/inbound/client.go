@@ -223,7 +223,7 @@ func (m *Manager) PromptClientLabel(tag, prompt, def, current, protoID string) (
 	}
 	isAccount := m.Protocols.BaseUserModel(protoID) == protocol.UserModelAccounts
 	for {
-		val, err := m.Term.PromptValidated(prompt, def, validate.EmailLabel, "用户名称无效，请重新输入。")
+		val, err := m.Term.Field("user").PromptValidated(prompt, def, validate.EmailLabel, "用户名称无效，请重新输入。")
 		if err != nil {
 			return "", err
 		}

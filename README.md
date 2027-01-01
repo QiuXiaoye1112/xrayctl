@@ -2,7 +2,7 @@
 
 Go 静态单二进制 Xray Linux CLI 管理工具（`CGO_ENABLED=0`），支持 systemd 与 Alpine/OpenRC（仅 Linux AMD64）。每次配置变更先校验再原子提交，重启失败自动回滚。
 
-当前版本：`1.2.4` · Alpine 说明见 [alpine/README.md](alpine/README.md)
+当前版本：`1.2.5` · Alpine 说明见 [alpine/README.md](alpine/README.md)
 
 ## 安装
 
@@ -50,14 +50,17 @@ Yamabiko Slugger Android 3.5.8 规则模式支持通过隧道向公网 IPv4 DNS 
 
 ## 常用命令
 
+脚本与 AI 管理见 [非交互命令手册](CLI.md)。使用 `xrayctl inbound --help` 查看参数，`--non-interactive` 禁止交互，`--json` 返回机器可读结果。支持预检的命令可先传 `--dry-run`。
+
 ```bash
 xrayctl                                                # 交互菜单
 xrayctl status | start | stop | restart | logs [行数]
-xrayctl inbound  list|add|show|rename|modify|transport|delete
+xrayctl inbound  list|add|show|rename|modify|transport|cert|website|bandwidth|hopping|delete
 xrayctl client   list|add|rename|rotate|delete
-xrayctl outbound list|add|assign|delete|inbound|user|rule
+xrayctl outbound list|show|add|modify|local|assign|delete|inbound|user|rule|template
 xrayctl link [标签] [用户] / xrayctl subscription [标签]
-xrayctl traffic user show|enable|set|remove|reset
+xrayctl traffic refresh / xrayctl traffic default-reset <日> <HH:MM>
+xrayctl traffic user show|enable|set|usage|remove|reset
 xrayctl cert list|issue|import|delete|renew|renew-auto|cloudflare
 xrayctl config check|show|edit  /  xrayctl backup|restore  /  xrayctl bbr
 ```
@@ -74,4 +77,4 @@ xrayctl config check|show|edit  /  xrayctl backup|restore  /  xrayctl bbr
 
 ## 许可
 
-本项目包含 [Mihomo 的 Tsubasa 协议库](https://github.com/MetaCubeX/mihomo/tree/5b5893115515/transport/tsubasa)、[sing-anytls](https://github.com/SagerNet/sing-anytls/tree/3d7db6ab4eb1)、[sing](https://github.com/SagerNet/sing/tree/v0.8.14) 和 [sing-vmess](https://github.com/SagerNet/sing-vmess/tree/v0.2.8)，按 [GNU GPL v3 或更高版本](COPYING) 分发；对应源码与依赖许可打包于发布页的 `xrayctl-1.2.4.zip`。
+本项目包含 [Mihomo 的 Tsubasa 协议库](https://github.com/MetaCubeX/mihomo/tree/5b5893115515/transport/tsubasa)、[sing-anytls](https://github.com/SagerNet/sing-anytls/tree/3d7db6ab4eb1)、[sing](https://github.com/SagerNet/sing/tree/v0.8.14) 和 [sing-vmess](https://github.com/SagerNet/sing-vmess/tree/v0.2.8)，按 [GNU GPL v3 或更高版本](COPYING) 分发；对应源码与依赖许可打包于发布页的 `xrayctl-1.2.5.zip`。

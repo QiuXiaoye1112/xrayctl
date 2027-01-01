@@ -315,7 +315,7 @@ func PromptStandardListener(ctx *WizardContext, defaultTag, bindNetwork string) 
 // PromptNewAccount prompts a globally-unique (unless scoped) username and secret.
 func PromptNewAccount(ctx *WizardContext) (username, password string, err error) {
 	for {
-		username, err = ctx.Term.PromptValidated("用户名", "", validate.EmailLabel, "用户名无效，请重新输入。")
+		username, err = ctx.Term.Field("user").PromptValidated("用户名", "", validate.EmailLabel, "用户名无效，请重新输入。")
 		if err != nil {
 			return "", "", err
 		}

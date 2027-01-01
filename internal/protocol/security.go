@@ -103,7 +103,7 @@ func BuildStreamSettings(term *ui.Terminal, allowReality bool, xrayBin string, p
 	}
 	var security string
 	if allowReality {
-		choice, err := term.Choose("选择加密方式", "REALITY", "TLS", "无")
+		choice, err := term.Select("security", "选择加密方式", []string{"reality", "tls", "none"}, "REALITY", "TLS", "无")
 		if err != nil {
 			return nil, "", err
 		}
@@ -116,7 +116,7 @@ func BuildStreamSettings(term *ui.Terminal, allowReality bool, xrayBin string, p
 			security = "none"
 		}
 	} else {
-		choice, err := term.Choose("选择加密方式", "TLS", "无")
+		choice, err := term.Select("security", "选择加密方式", []string{"tls", "none"}, "TLS", "无")
 		if err != nil {
 			return nil, "", err
 		}
@@ -129,7 +129,7 @@ func BuildStreamSettings(term *ui.Terminal, allowReality bool, xrayBin string, p
 
 	var method string
 	if security == "reality" {
-		tc, err := term.Choose("选择传输方式", "RAW", "XHTTP")
+		tc, err := term.Select("network", "选择传输方式", []string{"raw", "xhttp"}, "RAW", "XHTTP")
 		if err != nil {
 			return nil, "", err
 		}
@@ -139,7 +139,7 @@ func BuildStreamSettings(term *ui.Terminal, allowReality bool, xrayBin string, p
 			method = "raw"
 		}
 	} else {
-		tc, err := term.Choose("选择传输方式", "RAW", "XHTTP", "WebSocket")
+		tc, err := term.Select("network", "选择传输方式", []string{"raw", "xhttp", "ws"}, "RAW", "XHTTP", "WebSocket")
 		if err != nil {
 			return nil, "", err
 		}
@@ -166,7 +166,7 @@ func BuildStreamSettings(term *ui.Terminal, allowReality bool, xrayBin string, p
 	case "xhttp":
 		var path string
 		for {
-			path, err = term.PromptValue("XHTTP 路径", "/"+rndHex(6))
+			path, err = term.Field("path").PromptValue("XHTTP 路径", "/"+rndHex(6))
 			if err != nil {
 				return nil, "", err
 			}
@@ -179,7 +179,7 @@ func BuildStreamSettings(term *ui.Terminal, allowReality bool, xrayBin string, p
 	case "websocket":
 		var path string
 		for {
-			path, err = term.PromptValue("WebSocket 路径", "/"+rndHex(6))
+			path, err = term.Field("path").PromptValue("WebSocket 路径", "/"+rndHex(6))
 			if err != nil {
 				return nil, "", err
 			}
@@ -193,7 +193,7 @@ func BuildStreamSettings(term *ui.Terminal, allowReality bool, xrayBin string, p
 
 	switch security {
 	case "reality":
-		target, err := term.PromptValidated("REALITY 目标", "www.microsoft.com:443", validate.RealityTarget, "目标格式应为 域名:端口，请重新输入。")
+		target, err := term.Field("target").PromptValidated("REALITY 目标", "www.microsoft.com:443", validate.RealityTarget, "目标格式应为 域名:端口，请重新输入。")
 		if err != nil {
 			return nil, "", err
 		}
@@ -201,7 +201,7 @@ func BuildStreamSettings(term *ui.Terminal, allowReality bool, xrayBin string, p
 		if idx := strings.LastIndex(target, ":"); idx > 0 {
 			defaultSNI = target[:idx]
 		}
-		sni, err := term.PromptValidated("REALITY serverName/SNI", defaultSNI, validate.Domain, "SNI 必须是有效域名，请重新输入。")
+		sni, err := term.Field("sni").PromptValidated("REALITY serverName/SNI", defaultSNI, validate.Domain, "SNI 必须是有效域名，请重新输入。")
 		if err != nil {
 			return nil, "", err
 		}

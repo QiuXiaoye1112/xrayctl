@@ -198,6 +198,23 @@ func testProtocolTraffic(t *testing.T, id string) {
 	if v, _ := jsonx.Int64(jsonx.Map(record(alice), "limit"), "usedBytes"); v != n {
 		t.Fatal("initial quota lost usage")
 	}
+	if id == "naive" {
+		before := record(alice)
+		if a.Dispatch([]string{"traffic", "user", "usage", tag, alice, "0.5GB", "--yes"}) != 0 {
+			t.Fatal(stderr.String(), out.String())
+		}
+		check(m.CollectSerialized())
+		current := record(alice)
+		if v, _ := jsonx.Int64(jsonx.Map(current, "limit"), "usedBytes"); v != 1<<29 || used(bob) != bobTotal {
+			t.Fatal("incorrect usage adjustment", current)
+		}
+		for _, field := range []string{"uplinkBytes", "downlinkBytes", "cycles"} {
+			if !reflect.DeepEqual(before[field], current[field]) {
+				t.Fatal("usage changed", field)
+			}
+		}
+		n = 1 << 29
+	}
 	check(m.SetUserLimit(tag, "alice", "0.000001", "15", "18:30"))
 	if v, _ := jsonx.Int64(jsonx.Map(record("alice"), "limit"), "usedBytes"); v != n || tcp(alice) || !tcp(bob) || (udp != nil && (udp(alice) || !udp(bob))) {
 		t.Fatal("quota isolation", v, n, record("alice"))

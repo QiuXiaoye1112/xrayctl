@@ -48,6 +48,8 @@ const (
 // Terminal wraps all interactive input and formatted output so tests can inject
 // buffers and control TTY/color modes cleanly.
 type Terminal struct {
+	Batch         *Batch
+	field         string
 	In            io.Reader
 	Out           io.Writer
 	Err           io.Writer
@@ -419,6 +421,9 @@ func (t *Terminal) Error(msg string, extra ...string) {
 
 // ReadLine reads a single line from In, stripping trailing \r\n.
 func (t *Terminal) ReadLine(prompt string) (string, error) {
+	if t.Batch != nil {
+		return t.Answer(t.field)
+	}
 	if prompt != "" {
 		_, _ = io.WriteString(t.Out, prompt)
 	}
@@ -435,6 +440,9 @@ func (t *Terminal) ReadLine(prompt string) (string, error) {
 
 // ReadPassword reads a line disabling TTY echo when stdin is a Linux terminal.
 func (t *Terminal) ReadPassword(prompt string) (string, error) {
+	if t.Batch != nil {
+		return t.Answer(t.field)
+	}
 	if prompt != "" {
 		_, _ = io.WriteString(t.Out, prompt)
 	}
@@ -482,6 +490,12 @@ func (t *Terminal) Choose(title string, options ...string) (int, error) {
 
 // Confirm prompts a yes/no question with defaultYes determining Enter behavior.
 func (t *Terminal) Confirm(prompt string, defaultYes bool) (bool, error) {
+	if t.Batch != nil {
+		if t.Batch.Yes {
+			return true, nil
+		}
+		return false, fmt.Errorf("%s 需要 --yes", prompt)
+	}
 	hint := "[y/N]"
 	if defaultYes {
 		hint = "[Y/n]"
@@ -508,6 +522,17 @@ func (t *Terminal) Confirm(prompt string, defaultYes bool) (bool, error) {
 
 // PromptValue prompts a non-empty value with an optional default.
 func (t *Terminal) PromptValue(label, def string) (string, error) {
+	if t.Batch != nil {
+		var defaults []string
+		if def != "" {
+			defaults = []string{def}
+		}
+		v, err := t.Answer(t.field, defaults...)
+		if err == nil && strings.TrimSpace(v) == "" {
+			return "", fmt.Errorf("--%s 不能为空", t.field)
+		}
+		return strings.TrimSpace(v), err
+	}
 	for {
 		prompt := fmt.Sprintf("  %s: ", label)
 		if def != "" {
@@ -530,6 +555,9 @@ func (t *Terminal) PromptValue(label, def string) (string, error) {
 
 // PromptOptionalValue prompts a value where empty input is allowed.
 func (t *Terminal) PromptOptionalValue(label string) (string, error) {
+	if t.Batch != nil {
+		return t.Answer(t.field, "")
+	}
 	line, err := t.ReadLine(fmt.Sprintf("  %s: ", label))
 	if err != nil {
 		return "", err
@@ -571,6 +599,9 @@ func (t *Terminal) PromptValidated(label, def string, validator func(string) boo
 
 // PromptSecret prompts a secret value (visible default shown in brackets when provided).
 func (t *Terminal) PromptSecret(label, def string) (string, error) {
+	if t.Batch != nil && t.field == "" {
+		t = t.Field("password")
+	}
 	return t.PromptValue(label, def)
 }
 

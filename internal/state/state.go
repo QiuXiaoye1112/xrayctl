@@ -23,6 +23,7 @@ import (
 
 // Store manages config.json, xrayctl.meta.json (schema 4), transactions, and backups.
 type Store struct {
+	Preview   bool
 	Paths     *config.Paths
 	Platform  *platform.Manager
 	Term      *ui.Terminal
@@ -211,6 +212,10 @@ func ValidateMeta(meta map[string]any) error {
 
 // EnsureMeta initializes metadata and runs idempotent one-time migrations.
 func (s *Store) EnsureMeta() error {
+	if s.Preview {
+		_, e := jsonx.ReadObject(s.Paths.MetaFile)
+		return e
+	}
 	if err := s.InitMetaBase(); err != nil {
 		return err
 	}
@@ -376,6 +381,13 @@ func (s *Store) WriteDefaultConfig() error {
 
 // EnsureConfig guarantees a valid config.json and initialized meta.json exist.
 func (s *Store) EnsureConfig() error {
+	if s.Preview {
+		if _, err := s.ReadConfig(); err != nil {
+			return err
+		}
+		_, err := s.ReadMeta()
+		return err
+	}
 	if _, err := os.Stat(s.Paths.ConfigFile); err != nil {
 		if err := s.WriteDefaultConfig(); err != nil {
 			return err

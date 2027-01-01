@@ -212,6 +212,9 @@ func (a *App) ShowHelp() {
   xrayctl inbound transport <标签> 修改传输与安全方式
   xrayctl inbound delete <标签> [--yes]
   xrayctl outbound list
+  xrayctl outbound show <标签>
+  xrayctl outbound local <本机IP> [回退IPv4或代理标签]
+  xrayctl outbound template show <名称>
   xrayctl outbound add
   xrayctl outbound assign <入站> <出站标签|direct>
   xrayctl outbound inbound list
@@ -245,15 +248,51 @@ func (a *App) ShowHelp() {
   xrayctl cert cloudflare            管理 Cloudflare DNS 凭据
   xrayctl bbr                        启用/关闭 BBR（交互式）
   xrayctl obfs [status|logs|install|uninstall] 管理 HTTP 混淆组件
+  xrayctl enable|disable
+  xrayctl traffic refresh|enable
+  xrayctl traffic user show [入站]
+  xrayctl traffic user usage <入站> <用户> <本周期已用GB> --yes
+  xrayctl traffic default-reset <重置日> <HH:MM>
+  xrayctl inbound add <协议> [监听参数] [协议参数]
+  xrayctl inbound modify <标签> [--port 端口] [--address 本机IP]
+  xrayctl inbound transport <标签> [协议参数] [--yes]
+  xrayctl inbound cert <标签> <托管标识> [--sni 域名]
+  xrayctl inbound cert <标签> --cert-file 证书 --key-file 私钥 [--sni 域名]
+  xrayctl inbound website <标签> show|builtin|URL（别名 camouflage）
+  xrayctl inbound hopping <HY2标签> <起始端口-结束端口|off>
+  xrayctl inbound bandwidth <HY2标签> <上行Mbps> <下行Mbps>（0 不限）
+  xrayctl client add <标签> <用户名> [--password-file 文件或-]
+  xrayctl outbound add <socks5|http> --tag 标签 --address 地址 --port 端口 [--user 用户 --password-file 文件或-]
+  xrayctl outbound modify <标签> [--address 地址] [--port 端口] [--user 用户 --password-file 文件或- | --no-auth]
+  xrayctl outbound delete <标签> --yes
+  xrayctl outbound inbound set <入站> <出站>
+  xrayctl outbound inbound unset <入站>
+  xrayctl outbound template list
+  xrayctl outbound template create <名称>
+  xrayctl outbound template delete <名称> --yes
+  xrayctl outbound template add|remove <名称> <suffix|exact> <域名列表>
+  xrayctl outbound template apply|update <入站> <模板> <出站>
+  xrayctl outbound template unbind <入站> <模板>
+  xrayctl outbound template user-apply <入站> <用户> <模板> <出站>
+  xrayctl outbound template user-unbind <入站> <用户> <模板>
+  xrayctl outbound template bindings <入站> [用户]
+  xrayctl cert issue <域名或IP> <邮箱> --verify http|cloudflare|webroot [--webroot 目录] [--yes]
+  xrayctl cert cloudflare status
+  xrayctl cert cloudflare set <邮箱> --key-stdin
+  xrayctl cert cloudflare delete --yes
+  xrayctl bbr status|enable|disable
+  xrayctl obfs start|stop|restart|update
+  xrayctl obfs uninstall [--yes]
   xrayctl version
+%s
 
 支持协议: %s
 支持传输: RAW、XHTTP、WebSocket、QUIC (Hysteria2)；支持 TLS 和 REALITY。
-`, a.Protocols.DisplayList())
+`, optionsHelp, a.Protocols.DisplayList())
 }
 
 // Dispatch executes a CLI command and returns the process exit code.
-func (a *App) Dispatch(args []string) int {
+func (a *App) dispatch(args []string) int {
 	cmd := "menu"
 	if len(args) > 0 {
 		cmd = args[0]
@@ -269,7 +308,11 @@ func (a *App) Dispatch(args []string) int {
 		if err == nil {
 			return 0
 		}
-		if errors.Is(err, ui.ErrCancelled) {
+		if errors.Is(err, state.ErrPreview) {
+			a.Term.Info("预检通过，未写入配置。")
+			return 0
+		}
+		if errors.Is(err, ui.ErrCancelled) && a.Term.Batch == nil {
 			return 0
 		}
 		if ui.IsReported(err) {
@@ -290,6 +333,9 @@ func (a *App) Dispatch(args []string) int {
 			return fail(err)
 		}
 		defer lock.Release()
+	}
+	if ok, err := a.extra(cmd, args); ok {
+		return fail(err)
 	}
 	switch cmd {
 	case "menu":

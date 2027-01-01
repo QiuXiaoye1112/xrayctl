@@ -130,7 +130,7 @@ func chooseMode(term *ui.Terminal, current string) (clientMode, error) {
 			labels[i] += "（当前）"
 		}
 	}
-	n, err := term.Choose("", labels...)
+	n, err := term.Select("mode", "", []string{"none", "quic"}, labels...)
 	if err != nil {
 		return clientMode{}, err
 	}

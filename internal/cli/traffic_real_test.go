@@ -252,7 +252,7 @@ func TestRealSingleAccounting(t *testing.T) {
 				settings := jsonx.Map(ss, "settings")
 				password := jsonx.String(settings, "password") + ":" + jsonx.String(jsonx.Slice(settings, "clients")[0].(map[string]any), "password")
 				server := map[string]any{"address": "127.0.0.1", "port": relay.Addr().(*net.TCPAddr).Port, "method": shadowsocks.SS2022Method, "password": password}
-				outbound := map[string]any{"protocol": "shadowsocks", "settings": map[string]any{"servers": []any{server}},
+				outbound := map[string]any{"protocol": "shadowsocks", "settings": server,
 					"streamSettings": map[string]any{"network": "raw", "rawSettings": map[string]any{"header": map[string]any{"type": "http"}}}}
 				run("client", map[string]any{"inbounds": []any{in}, "outbounds": []any{outbound}}, fmt.Sprintf("127.0.0.1:%d", proxy))
 			}

@@ -338,6 +338,13 @@ func chooseWebsite(t *ui.Terminal, in object, editing bool) (bool, error) {
 		title = "网站设置"
 		options = append(options, "返回")
 	}
+	if t.Batch != nil {
+		addr, err := t.Answer("website", "builtin")
+		if err != nil {
+			return false, err
+		}
+		return (inbound{}).SetWebsite(in, addr)
+	}
 	choice, err := t.Choose(title, options...)
 	if err != nil || choice == 3 {
 		return false, err
@@ -363,4 +370,24 @@ func chooseWebsite(t *ui.Terminal, in object, editing bool) (bool, error) {
 		settings[websiteKey] = addr
 		return current != addr, nil
 	}
+}
+
+func (inbound) Website(in object) string {
+	return jsonx.StringOr(jsonx.Map(in, "streamSettings"), websiteKey, "builtin")
+}
+func (inbound) SetWebsite(in object, addr string) (bool, error) {
+	settings := jsonx.Map(in, "streamSettings")
+	if settings == nil {
+		return false, errors.New("缺少入站传输配置")
+	}
+	current := jsonx.String(settings, websiteKey)
+	if addr == "builtin" {
+		delete(settings, websiteKey)
+		return current != "", nil
+	}
+	if _, err := websiteTarget(object{"streamSettings": object{websiteKey: addr}}); err != nil {
+		return false, err
+	}
+	settings[websiteKey] = addr
+	return current != addr, nil
 }

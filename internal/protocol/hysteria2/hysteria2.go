@@ -185,7 +185,7 @@ func (hysteriaProtocol) Wizard(ctx *protocol.WizardContext) (*protocol.InboundBu
 	if err != nil {
 		return nil, err
 	}
-	hopChoice, err := ctx.Term.Choose("端口模式", "普通端口", "端口跳跃")
+	hopChoice, err := ctx.Term.Select("port-mode", "端口模式", []string{"normal", "hop"}, "普通端口", "端口跳跃")
 	if err != nil {
 		return nil, err
 	}
@@ -225,11 +225,11 @@ func (hysteriaProtocol) Wizard(ctx *protocol.WizardContext) (*protocol.InboundBu
 	if err != nil {
 		return nil, err
 	}
-	up, err := ctx.Term.PromptOptionalPositiveInt("上行限制 Mbps（留空=不限）")
+	up, err := ctx.Term.Field("up").PromptOptionalPositiveInt("上行限制 Mbps（留空=不限）")
 	if err != nil {
 		return nil, err
 	}
-	down, err := ctx.Term.PromptOptionalPositiveInt("下行限制 Mbps（留空=不限）")
+	down, err := ctx.Term.Field("down").PromptOptionalPositiveInt("下行限制 Mbps（留空=不限）")
 	if err != nil {
 		return nil, err
 	}

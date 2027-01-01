@@ -19,6 +19,9 @@ xrayctl - Xray Linux 管理脚本
   xrayctl inbound transport <标签> 修改传输与安全方式
   xrayctl inbound delete <标签> [--yes]
   xrayctl outbound list
+  xrayctl outbound show <标签>
+  xrayctl outbound local <本机IP> [回退IPv4或代理标签]
+  xrayctl outbound template show <名称>
   xrayctl outbound add
   xrayctl outbound assign <入站> <出站标签|direct>
   xrayctl outbound inbound list
@@ -52,7 +55,51 @@ xrayctl - Xray Linux 管理脚本
   xrayctl cert cloudflare            管理 Cloudflare DNS 凭据
   xrayctl bbr                        启用/关闭 BBR（交互式）
   xrayctl obfs [status|logs|install|uninstall] 管理 HTTP 混淆组件
+  xrayctl enable|disable
+  xrayctl traffic refresh|enable
+  xrayctl traffic user show [入站]
+  xrayctl traffic user usage <入站> <用户> <本周期已用GB> --yes
+  xrayctl traffic default-reset <重置日> <HH:MM>
+  xrayctl inbound add <协议> [监听参数] [协议参数]
+  xrayctl inbound modify <标签> [--port 端口] [--address 本机IP]
+  xrayctl inbound transport <标签> [协议参数] [--yes]
+  xrayctl inbound cert <标签> <托管标识> [--sni 域名]
+  xrayctl inbound cert <标签> --cert-file 证书 --key-file 私钥 [--sni 域名]
+  xrayctl inbound website <标签> show|builtin|URL（别名 camouflage）
+  xrayctl inbound hopping <HY2标签> <起始端口-结束端口|off>
+  xrayctl inbound bandwidth <HY2标签> <上行Mbps> <下行Mbps>（0 不限）
+  xrayctl client add <标签> <用户名> [--password-file 文件或-]
+  xrayctl outbound add <socks5|http> --tag 标签 --address 地址 --port 端口 [--user 用户 --password-file 文件或-]
+  xrayctl outbound modify <标签> [--address 地址] [--port 端口] [--user 用户 --password-file 文件或- | --no-auth]
+  xrayctl outbound delete <标签> --yes
+  xrayctl outbound inbound set <入站> <出站>
+  xrayctl outbound inbound unset <入站>
+  xrayctl outbound template list
+  xrayctl outbound template create <名称>
+  xrayctl outbound template delete <名称> --yes
+  xrayctl outbound template add|remove <名称> <suffix|exact> <域名列表>
+  xrayctl outbound template apply|update <入站> <模板> <出站>
+  xrayctl outbound template unbind <入站> <模板>
+  xrayctl outbound template user-apply <入站> <用户> <模板> <出站>
+  xrayctl outbound template user-unbind <入站> <用户> <模板>
+  xrayctl outbound template bindings <入站> [用户]
+  xrayctl cert issue <域名或IP> <邮箱> --verify http|cloudflare|webroot [--webroot 目录] [--yes]
+  xrayctl cert cloudflare status
+  xrayctl cert cloudflare set <邮箱> --key-stdin
+  xrayctl cert cloudflare delete --yes
+  xrayctl bbr status|enable|disable
+  xrayctl obfs start|stop|restart|update
+  xrayctl obfs uninstall [--yes]
   xrayctl version
+全局选项：--non-interactive 禁止询问；--json 输出结果；--help 查看分组帮助。
+  --dry-run 仅预检 inbound add/modify/transport/website/cert/hopping/bandwidth、client add、outbound add/modify。
+  新增入站协议：vless、naive、anytls、hy2、ss2022、tsubasa、http、socks5。
+  监听参数：--tag 标签 --address 本机IP --port 端口 --user 用户 --password-file 文件或-
+  TLS：--cert 托管标识 或 --cert-file 证书 --key-file 私钥，可选 --sni 域名。
+  VLESS：--security none|tls|reality --network raw|xhttp|ws [--path 路径] [--target 主机:端口]
+  Naive：--website builtin|URL；HY2：--range 起止端口 --up Mbps --down Mbps
+  SS2022：--obfs on|off [--obfs-host 域名]；Tsubasa：--mode none|quic
+  密码使用单行文件，- 表示标准输入。仅明确支持的操作接受 --yes。
 
 支持协议: VLESS、AnyTLS、NaiveProxy、SS2022、Hysteria2、Tsubasa、SOCKS5、HTTP
 支持传输: RAW、XHTTP、WebSocket、QUIC (Hysteria2)；支持 TLS 和 REALITY。

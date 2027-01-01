@@ -280,7 +280,7 @@ func (m *Manager) SuggestAvailablePort(excluded int) (int, error) {
 // PromptTag prompts a unique valid inbound tag.
 func (m *Manager) PromptTag(defaultTag string) (string, error) {
 	for {
-		val, err := m.Term.PromptValue("入站标签", defaultTag)
+		val, err := m.Term.Field("tag").PromptValue("入站标签", defaultTag)
 		if err != nil {
 			return "", err
 		}
@@ -330,7 +330,7 @@ func (m *Manager) PromptPort(defaultPort int, exceptTag, bindAddress, bindNetwor
 	meta := m.Store.ReadMetaOrEmpty()
 	defStr := strconv.Itoa(defaultPort)
 	for {
-		raw, err := m.Term.PromptValue("监听端口", defStr)
+		raw, err := m.Term.Field("port").PromptValue("监听端口", defStr)
 		if err != nil {
 			return 0, err
 		}
@@ -391,6 +391,14 @@ func (m *Manager) PromptInboundIP(label string) (string, error) {
 	}
 	if len(v4s) == 0 && len(v6s) == 0 {
 		return "", errors.New("未检测到可绑定的本机 IPv4 或 IPv6 地址。")
+	}
+	if m.Term.Batch != nil {
+		list := append(v4s, v6s...)
+		i, e := m.Term.Select("address", "", nil, list...)
+		if e != nil {
+			return "", e
+		}
+		return list[i-1], nil
 	}
 	family := 1
 	if len(v4s) > 0 && len(v6s) > 0 {
@@ -454,6 +462,18 @@ func (m *Manager) chooseTLSListener(local []platform.LocalIP, targets []net.IP) 
 			}
 		}
 	}
+	if m.Term.Has("address") {
+		for _, ip := range matches {
+			if net.ParseIP(ip).IsLoopback() {
+				options = append(options, ip)
+			}
+		}
+		i, e := m.Term.Select("address", "", nil, options...)
+		if e != nil {
+			return "", e
+		}
+		return options[i-1], nil
+	}
 	if len(matches) == 1 {
 		return matches[0], nil
 	}
@@ -465,7 +485,7 @@ func (m *Manager) chooseTLSListener(local []platform.LocalIP, targets []net.IP) 
 	if len(options) == 0 {
 		return "", errors.New("未检测到可用的本机监听地址。")
 	}
-	idx, err := m.Term.Choose("选择本机监听地址", options...)
+	idx, err := m.Term.Select("address", "选择本机监听地址", nil, options...)
 	if err != nil {
 		return "", err
 	}
@@ -483,7 +503,11 @@ func (m *Manager) BuildInbound() (*protocol.InboundBuildResult, error) {
 		labels[i] = p.Capabilities().DisplayName
 	}
 	m.Term.WizardStep(1, 0, "选择入站协议")
-	choice, err := m.Term.Choose("", labels...)
+	codes := make([]string, len(protos))
+	for i, p := range protos {
+		codes[i] = p.Capabilities().ID
+	}
+	choice, err := m.Term.Select("protocol", "", codes, labels...)
 	if err != nil {
 		return nil, err
 	}
@@ -542,8 +566,14 @@ func (m *Manager) Add() error {
 	if err != nil {
 		return err
 	}
+	if err := m.Term.CheckAnswers(); err != nil {
+		return err
+	}
 	tag := jsonx.String(res.Inbound, "tag")
 	for _, ext := range m.Ext.All() {
+		if m.Store.Preview {
+			break
+		}
 		if err := ext.PreAdd(tag, res.MetaPatch); err != nil {
 			return err
 		}
@@ -979,7 +1009,18 @@ func (m *Manager) ModifyTransport(tag string) error {
 			}
 		},
 	}
-	return p.ModifyTransport(ectx)
+	if m.Store.Preview {
+		ectx.EnsureObfsInstalled = nil
+		ectx.SetupObfsService = nil
+		ectx.StopObfsService = nil
+		ectx.RemoveObfsService = nil
+		ectx.AfterConfigChange = nil
+	}
+	err = p.ModifyTransport(ectx)
+	if err != nil {
+		return err
+	}
+	return m.Term.CheckAnswers()
 }
 
 // Delete removes an inbound, its routing rules, metadata, extension sidecars, and traffic records.

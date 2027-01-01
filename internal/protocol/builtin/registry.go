@@ -25,3 +25,32 @@ func NewRegistry() *protocol.Registry {
 	r.Register(httpproto.NewProtocol())
 	return r
 }
+
+// NormalizeOptions resolves CLI names to registry IDs and supplies wizard defaults.
+func NormalizeOptions(v map[string]string) {
+	switch v["protocol"] {
+	case "socks5":
+		v["protocol"] = "socks"
+	case "ss2022":
+		v["protocol"] = "shadowsocks"
+	case "hy2", "hysteria2":
+		v["protocol"] = "hysteria"
+	}
+
+	switch v["protocol"] {
+	case "hysteria":
+		v["port-mode"] = "normal"
+		if v["range"] != "" {
+			v["port-mode"] = "hop"
+		}
+	case "shadowsocks":
+		if v["obfs"] == "" {
+			v["obfs"] = "off"
+		}
+	case "tsubasa":
+		if v["mode"] == "" {
+			v["mode"] = "none"
+		}
+	}
+
+}

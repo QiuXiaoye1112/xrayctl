@@ -274,13 +274,13 @@ func (m *Manager) CloudflareDependentCerts() []string {
 
 // SaveCloudflareCredentials prompts and writes cloudflare.ini atomically with mode 0600.
 func (m *Manager) SaveCloudflareCredentials() error {
-	email, err := m.Term.PromptValidated("Cloudflare 邮箱", "", validate.EmailAddress, "邮箱格式无效，请重新输入。")
+	email, err := m.Term.Field("email").PromptValidated("Cloudflare 邮箱", "", validate.EmailAddress, "邮箱格式无效，请重新输入。")
 	if err != nil {
 		return err
 	}
 	var key string
 	for {
-		key, err = m.Term.PromptHiddenSecret("Cloudflare Global API Key")
+		key, err = m.Term.Field("key").PromptHiddenSecret("Cloudflare Global API Key")
 		if err != nil {
 			return err
 		}
@@ -500,13 +500,13 @@ func (m *Manager) Import(id, certPath, keyPath string) error {
 	if promptCert || promptKey {
 		for {
 			if promptCert {
-				certPath, err = m.Term.PromptValidated("证书文件路径", "", validate.ReadableFile, "证书文件不存在或不可读，请重新输入。")
+				certPath, err = m.Term.Field("cert-file").PromptValidated("证书文件路径", "", validate.ReadableFile, "证书文件不存在或不可读，请重新输入。")
 				if err != nil {
 					return err
 				}
 			}
 			if promptKey {
-				keyPath, err = m.Term.PromptValidated("私钥文件路径", "", validate.ReadableFile, "私钥文件不存在或不可读，请重新输入。")
+				keyPath, err = m.Term.Field("key-file").PromptValidated("私钥文件路径", "", validate.ReadableFile, "私钥文件不存在或不可读，请重新输入。")
 				if err != nil {
 					return err
 				}
@@ -573,7 +573,7 @@ func (m *Manager) Issue(domain, email string) error {
 	for {
 		verify = "http"
 		if mode == "domain" {
-			ch, err := m.Term.Choose("选择验证方式",
+			ch, err := m.Term.Select("verify", "选择验证方式", []string{"cloudflare", "http", "manual", "webroot"},
 				"Cloudflare DNS 自动验证",
 				"HTTP 自动验证（Standalone / nginx）",
 				"DNS 手动验证（无法自动续期）",
@@ -592,11 +592,11 @@ func (m *Manager) Issue(domain, email string) error {
 				verify = "http-webroot"
 			}
 		} else {
-			ch, err := m.Term.Choose("选择验证方式",
+			ch, err := m.Term.Select("verify", "选择验证方式", []string{"http", "webroot"},
 				"HTTP Standalone（需要 Certbot 监听 80 端口）",
 				"HTTP Webroot（使用现有网站，自动续期）")
 			if err != nil {
-				if !m.Term.IsTTY && domain != "" && email != "" {
+				if m.Term.Batch == nil && !m.Term.IsTTY && domain != "" && email != "" {
 					ch = 1
 				} else {
 					return err
@@ -624,7 +624,7 @@ func (m *Manager) Issue(domain, email string) error {
 	if verify == "http-webroot" {
 		m.Term.Info(fmt.Sprintf("现有 HTTP 服务需通过公网 80 端口为 %s 提供 /.well-known/acme-challenge/ 下的文件。", domain))
 		for {
-			webroot, err = m.Term.PromptValue("网站根目录（绝对路径）", "")
+			webroot, err = m.Term.Field("webroot").PromptValue("网站根目录（绝对路径）", "")
 			if err != nil {
 				return err
 			}
@@ -666,6 +666,9 @@ func (m *Manager) Issue(domain, email string) error {
 		if err := m.SaveCloudflareCredentials(); err != nil {
 			return err
 		}
+	}
+	if err := m.Term.CheckAnswers(); err != nil {
+		return err
 	}
 	m.Term.Info("正在签发证书中...")
 	if err := m.EnsureCertbotEnvironment(); err != nil {
@@ -1132,10 +1135,10 @@ func (m *Manager) SelectManaged(alwaysChoose bool) (string, error) {
 	if len(ids) == 0 {
 		return "", errors.New("没有可用的托管证书。")
 	}
-	if len(ids) == 1 && !alwaysChoose {
+	if len(ids) == 1 && !alwaysChoose && m.Term.Batch == nil {
 		return ids[0], nil
 	}
-	idx, err := m.Term.Choose("选择证书", ids...)
+	idx, err := m.Term.Select("cert", "选择证书", nil, ids...)
 	if err != nil {
 		return "", err
 	}
@@ -1146,7 +1149,9 @@ func (m *Manager) SelectManaged(alwaysChoose bool) (string, error) {
 func (m *Manager) PromptTLSCertificate() (certPath, keyPath, sni string, err error) {
 	for {
 		useManaged := false
-		if m.Count() > 0 {
+		if m.Term.Batch != nil {
+			useManaged = m.Term.Has("cert")
+		} else if m.Count() > 0 {
 			useManaged, err = m.Term.Confirm("使用托管证书？", true)
 			if err != nil {
 				return "", "", "", err
@@ -1166,11 +1171,11 @@ func (m *Manager) PromptTLSCertificate() (certPath, keyPath, sni string, err err
 			break
 		}
 		for {
-			certPath, err = m.Term.PromptValidated("证书文件路径", "", validate.ReadableFile, "证书文件不存在或不可读，请重新输入。")
+			certPath, err = m.Term.Field("cert-file").PromptValidated("证书文件路径", "", validate.ReadableFile, "证书文件不存在或不可读，请重新输入。")
 			if err != nil {
 				return "", "", "", err
 			}
-			keyPath, err = m.Term.PromptValidated("私钥文件路径", "", validate.ReadableFile, "私钥文件不存在或不可读，请重新输入。")
+			keyPath, err = m.Term.Field("key-file").PromptValidated("私钥文件路径", "", validate.ReadableFile, "私钥文件不存在或不可读，请重新输入。")
 			if err != nil {
 				return "", "", "", err
 			}
@@ -1195,17 +1200,27 @@ func (m *Manager) PromptServerName(certPath string) (string, error) {
 		return "", err
 	}
 	names := sanNames(c)
+	if m.Term.Has("sni") {
+		name, e := m.Term.Answer("sni")
+		if e != nil {
+			return "", e
+		}
+		if !validate.DomainOrIP(name) || c.VerifyHostname(name) != nil {
+			return "", errors.New("证书不覆盖 --sni 指定的域名或 IP")
+		}
+		return name, nil
+	}
 	if len(names) == 0 {
 		m.Term.Warn("证书没有可用的域名或 IP SAN，客户端可能无法验证证书。")
 		def := ""
 		if validate.DomainOrIP(c.Subject.CommonName) {
 			def = c.Subject.CommonName
 		}
-		return m.Term.PromptValidated("TLS serverName/SNI", def, validate.DomainOrIP, "SNI 无效，请重新输入。")
+		return m.Term.Field("sni").PromptValidated("TLS serverName/SNI", def, validate.DomainOrIP, "SNI 无效，请重新输入。")
 	}
 	name := names[0]
 	if len(names) > 1 {
-		idx, err := m.Term.Choose("选择证书覆盖的域名或 IP", names...)
+		idx, err := m.Term.Select("sni", "选择证书覆盖的域名或 IP", nil, names...)
 		if err != nil {
 			return "", err
 		}
@@ -1215,8 +1230,11 @@ func (m *Manager) PromptServerName(certPath string) (string, error) {
 	if !wild {
 		return name, nil
 	}
-	return m.Term.PromptValidated("TLS serverName/SNI（如 sub."+base+"）", "", func(v string) bool {
+	return m.Term.Field("sni").PromptValidated("TLS serverName/SNI（如 sub."+base+"）", "", func(v string) bool {
 		label, domain, ok := strings.Cut(v, ".")
 		return ok && label != "" && strings.EqualFold(domain, base) && validate.Domain(v)
 	}, "请输入证书覆盖的一级子域名（*."+base+"）。")
 }
+
+// AutomatedVerification excludes DNS challenges requiring a person.
+func AutomatedVerification(v string) bool { return v == "cloudflare" || v == "http" || v == "webroot" }

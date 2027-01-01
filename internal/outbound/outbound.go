@@ -3,6 +3,7 @@ package outbound
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
@@ -496,7 +497,7 @@ func (m *Manager) Add() error {
 	if err := m.Store.EnsureConfig(); err != nil {
 		return err
 	}
-	choice, err := m.Term.Choose("选择出站协议", "SOCKS5", "HTTP")
+	choice, err := m.Term.Select("protocol", "选择出站协议", []string{"socks", "http"}, "SOCKS5", "HTTP")
 	if err != nil {
 		return err
 	}
@@ -507,7 +508,7 @@ func (m *Manager) Add() error {
 	var tag string
 	defTag := protoID + "-out-" + protocol.RandomHex(2)
 	for {
-		tag, err = m.Term.PromptValidated("出站标签", defTag, validate.Tag, "标签只能包含字母、数字、点、下划线和横线。")
+		tag, err = m.Term.Field("tag").PromptValidated("出站标签", defTag, validate.Tag, "标签只能包含字母、数字、点、下划线和横线。")
 		if err != nil {
 			return err
 		}
@@ -517,22 +518,22 @@ func (m *Manager) Add() error {
 		}
 		break
 	}
-	addr, err := m.Term.PromptValidated("代理服务器地址", "", validate.ProxyAddress, "地址不能为空或包含空格，请重新输入。")
+	addr, err := m.Term.Field("address").PromptValidated("代理服务器地址", "", validate.ProxyAddress, "地址不能为空或包含空格，请重新输入。")
 	if err != nil {
 		return err
 	}
-	portStr, err := m.Term.PromptValidated("代理服务器端口", "", validate.Port, "端口必须是 1-65535，请重新输入。")
+	portStr, err := m.Term.Field("port").PromptValidated("代理服务器端口", "", validate.Port, "端口必须是 1-65535，请重新输入。")
 	if err != nil {
 		return err
 	}
 	port, _ := validate.ParsePort(portStr)
-	authChoice, err := m.Term.Choose("认证方式", "无认证", "用户名密码")
+	authChoice, err := m.Term.Select("auth", "认证方式", []string{"none", "password"}, "无认证", "用户名密码")
 	if err != nil {
 		return err
 	}
 	settings := map[string]any{"address": addr, "port": port}
 	if authChoice == 2 {
-		user, err := m.Term.PromptValue("用户名", "")
+		user, err := m.Term.Field("user").PromptValue("用户名", "")
 		if err != nil {
 			return err
 		}
@@ -986,4 +987,80 @@ func dropBindingsByOutbound(items []any, outboundTag string) []any {
 		out = append(out, raw)
 	}
 	return out
+}
+
+// ModifyProxy preserves the tag so references and existing routing remain valid.
+func (m *Manager) ModifyProxy(tag, address, port, user, password string, clearAuth bool) error {
+	cfg, err := m.Store.ReadConfig()
+	if err != nil {
+		return err
+	}
+	_, o := jsonx.FindOutbound(cfg, tag)
+	if p := jsonx.String(o, "protocol"); p != "http" && p != "socks" {
+		return errors.New("仅支持已配置的 HTTP/SOCKS 代理出站")
+	}
+	s := jsonx.Map(o, "settings")
+	if jsonx.String(s, "address") == "" || s["servers"] != nil {
+		return errors.New("不支持旧式多服务器配置")
+	}
+	if address != "" {
+		if !validate.ProxyAddress(address) {
+			return errors.New("代理服务器地址无效")
+		}
+		s["address"] = address
+	}
+	if port != "" {
+		if !validate.Port(port) {
+			return errors.New("端口无效")
+		}
+		s["port"], _ = strconv.Atoi(port)
+	}
+	if clearAuth {
+		if user != "" || password != "" {
+			return errors.New("删除认证与设置认证不能同时指定")
+		}
+		delete(s, "user")
+		delete(s, "pass")
+		delete(s, "level")
+	} else if user != "" || password != "" {
+		if user == "" || password == "" {
+			return errors.New("用户名和密码必须同时提供")
+		}
+		s["user"], s["pass"], s["level"] = user, password, 0
+	}
+	return m.Store.Commit(cfg, nil)
+}
+
+// AddLocal makes a local route selectable by tag from all routing commands.
+func (m *Manager) AddLocal(ip, fallback string) error {
+	local := map[string]bool{}
+	for _, addr := range platform.DetectLocalIPs("outbound") {
+		local[addr.IP] = true
+	}
+	if !local[ip] {
+		return errors.New("请选择本机可用的出站地址")
+	}
+	cfg, err := m.Store.ReadConfig()
+	if err != nil {
+		return err
+	}
+	tag := FreedomTagForIP(ip)
+	if fallback != "" {
+		if !validate.IPLiteral(fallback) {
+			fallback = "出站：" + fallback
+		} else if !local[fallback] || strings.Contains(fallback, ":") {
+			return errors.New("回退地址必须是本机 IPv4")
+		}
+		tag = Prefer6Tag(ip, fallback)
+		if err = StagePrefer6Outbound(cfg, ip, fallback); err != nil {
+			return err
+		}
+	} else if err = m.StageLocalOutbound(cfg, ip); err != nil {
+		return err
+	}
+	if err = m.Store.Commit(cfg, nil); err != nil {
+		return err
+	}
+	m.Term.Info("本机出站标签：" + tag)
+	return nil
 }

@@ -29,7 +29,7 @@ func (s *Store) ValidateSupportedCapabilities(cfg map[string]any) error {
 			return errors.New("入站配置必须是 JSON 对象。")
 		}
 		if err := s.Protocols.ValidateInbound(inb); err != nil {
-			return fmt.Errorf("入站 %q 校验失败：%w", jsonx.String(inb,"tag"), err)
+			return fmt.Errorf("入站 %q 校验失败：%w", jsonx.String(inb, "tag"), err)
 		}
 	}
 	return nil
@@ -137,9 +137,14 @@ func (s *Store) rollbackResult(cause, rollbackErr error) error {
 	return ui.Reported(cause)
 }
 
+var ErrPreview = errors.New("configuration preview")
+
 // Commit validates, writes config + meta atomically, executes extension hooks,
 // restarts Xray if running, migrates renamed traffic records, and rolls back on failure.
 func (s *Store) Commit(candidate map[string]any, mutator *MetaMutator) error {
+	if err := s.Term.CheckAnswers(); err != nil {
+		return err
+	}
 	reconciling := s.UserStatsReconciling
 	if !reconciling {
 		if err := s.EnsureConfig(); err != nil {
@@ -161,7 +166,7 @@ func (s *Store) Commit(candidate map[string]any, mutator *MetaMutator) error {
 	s.Term.StepDone(true)
 
 	oldActive := s.IsServiceActive != nil && s.IsServiceActive()
-	if !reconciling && s.SetupRuntimeAccess != nil {
+	if !s.Preview && !reconciling && s.SetupRuntimeAccess != nil {
 		if err := s.SetupRuntimeAccess(); err != nil {
 			return err
 		}
@@ -192,6 +197,10 @@ func (s *Store) Commit(candidate map[string]any, mutator *MetaMutator) error {
 		return err
 	}
 
+	if s.Preview {
+		s.previewChanges(configSnapshot, candidate, metaSnapshot, metaCandidate)
+		return ErrPreview
+	}
 	txCtx := &extension.TxContext{
 		CandidateCfg:   candidate,
 		SourceMeta:     metaCandidate,
@@ -368,6 +377,9 @@ func (s *Store) CommitInboundRename(candidate map[string]any, oldTag, newTag str
 
 // CommitMetadata updates only xrayctl.meta.json atomically after validation.
 func (s *Store) CommitMetadata(apply func(meta map[string]any) error) error {
+	if err := s.Term.CheckAnswers(); err != nil {
+		return err
+	}
 	if err := s.EnsureMeta(); err != nil {
 		return err
 	}
@@ -381,6 +393,10 @@ func (s *Store) CommitMetadata(apply func(meta map[string]any) error) error {
 	}
 	if err := ValidateMeta(candidate); err != nil {
 		return err
+	}
+	if s.Preview {
+		s.previewChanges(nil, nil, snapshot, candidate)
+		return ErrPreview
 	}
 	if err := s.WriteMetaAtomic(candidate); err != nil {
 		_ = s.WriteMetaAtomic(snapshot)
@@ -403,4 +419,34 @@ func (s *Store) CommitCandidateWithMetadata(candidateCfg, candidateMeta map[stri
 			return nil
 		},
 	})
+}
+
+// Do not print whole configurations: they contain credentials.
+func (s *Store) previewChanges(before, after, oldMeta, newMeta map[string]any) {
+	for _, group := range []string{"inbounds", "outbounds"} {
+		old := map[string]map[string]any{}
+		for _, raw := range jsonx.Slice(before, group) {
+			item, _ := raw.(map[string]any)
+			old[jsonx.String(item, "tag")] = item
+		}
+		for _, raw := range jsonx.Slice(after, group) {
+			item, _ := raw.(map[string]any)
+			tag := jsonx.String(item, "tag")
+			if jsonx.Equal(old[tag], item) {
+				continue
+			}
+			action := "更新"
+			if old[tag] == nil {
+				action = "新增"
+			}
+			msg := fmt.Sprintf("将%s %s/%s", action, group, tag)
+			if port, ok := jsonx.Int(item, "port"); ok {
+				msg += fmt.Sprintf("，监听端口 %d", port)
+			}
+			s.Term.Info(msg)
+		}
+	}
+	if !jsonx.Equal(oldMeta, newMeta) {
+		s.Term.Info("将更新入站或管理元数据")
+	}
 }

@@ -1211,6 +1211,9 @@ func (m *Manager) CreateTemplate(name string) error {
 			break
 		}
 	}
+	if !validate.Tag(name) {
+		return errors.New("模板名称无效")
+	}
 	if m.TemplateExists(name) {
 		return fmt.Errorf("模板已存在：%s", name)
 	}

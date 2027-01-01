@@ -251,7 +251,7 @@ func (m *Manager) PromptHopping(tag, listen string) (int, string, bool, error) {
 	var hopRange string
 	for {
 		var err error
-		hopRange, err = m.Term.PromptValue("端口跳跃范围", defRange)
+		hopRange, err = m.Term.Field("range").PromptValue("端口跳跃范围", defRange)
 		if err != nil {
 			return 0, "", false, err
 		}
@@ -269,7 +269,7 @@ func (m *Manager) PromptHopping(tag, listen string) (int, string, bool, error) {
 		break
 	}
 	for {
-		raw, err := m.Term.PromptOptionalValue("内部监听端口（留空自动选择）")
+		raw, err := m.Term.Field("port").PromptOptionalValue("内部监听端口（留空自动选择）")
 		if err != nil {
 			return 0, "", false, err
 		}
@@ -591,11 +591,11 @@ func (m *Manager) ModifyBandwidth(tag string) error {
 	m.Term.KV("当前上行", Hy2BandwidthDisplay(jsonx.String(qp, "brutalUp")), 12)
 	m.Term.KV("当前下行", Hy2BandwidthDisplay(jsonx.String(qp, "brutalDown")), 12)
 	_, _ = fmt.Fprintln(m.Term.Out, "\n  回车保留当前设置，输入 0 表示不限。")
-	up, err := promptNonNegInt(m.Term, "上行限速 (Mbps)")
+	up, err := promptNonNegInt(m.Term.Field("up"), "上行限速 (Mbps)")
 	if err != nil {
 		return err
 	}
-	down, err := promptNonNegInt(m.Term, "下行限速 (Mbps)")
+	down, err := promptNonNegInt(m.Term.Field("down"), "下行限速 (Mbps)")
 	if err != nil {
 		return err
 	}
@@ -673,7 +673,13 @@ func (m *Manager) ConfigureHopping(tag string, assumeYes bool) error {
 	address := jsonx.StringOr(inb, "listen", "0.0.0.0")
 	current := HopRangeFromMeta(meta, tag)
 	choice := 1
-	if current != "" && !assumeYes {
+	if m.Term.Has("off") {
+		_, _ = m.Term.Answer("off")
+		if current == "" {
+			return nil
+		}
+		choice = 2
+	} else if current != "" && !assumeYes {
 		choice, err = m.Term.Choose("端口跳跃", "修改范围", "关闭端口跳跃")
 		if err != nil {
 			return err
@@ -688,7 +694,7 @@ func (m *Manager) ConfigureHopping(tag string, assumeYes bool) error {
 			def = defaultHopRange
 		}
 		for {
-			newRange, err = m.Term.PromptValue("端口跳跃范围", def)
+			newRange, err = m.Term.Field("range").PromptValue("端口跳跃范围", def)
 			if err != nil {
 				return err
 			}

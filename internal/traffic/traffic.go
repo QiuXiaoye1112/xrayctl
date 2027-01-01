@@ -2082,3 +2082,95 @@ func (m *Manager) AfterConfigChange(oldTag, newTag string) {
 		_ = m.ForgetInbound(oldTag)
 	}
 }
+
+// SetUsage replaces the billed value of the currently displayed cycle.
+// It leaves cumulative transfer, raw collector offsets and reset dates intact.
+func (m *Manager) SetUsage(tag, label, amount string) error {
+	if _, _, err := m.SelectUser(tag, label); err != nil {
+		return err
+	}
+	raw := strings.TrimSuffix(strings.ToUpper(amount), "GB")
+	var n int64
+	var err error
+	if raw != "0" {
+		n, err = ParseQuotaBytes(raw)
+		if err != nil {
+			return err
+		}
+	}
+	if !m.ManagedConfig() {
+		return errors.New("用户流量统计尚未配置")
+	}
+	cfg, err := m.Store.ReadConfig()
+	if err != nil {
+		return err
+	}
+	id := m.UserID(cfg, tag, label)
+	if id == "" {
+		return errors.New("用户不存在或统计身份冲突")
+	}
+	if err = m.replaceUsage(tag, id, label, n); err != nil {
+		return err
+	}
+	if err = m.Reconcile(true); err != nil {
+		return fmt.Errorf("已修改用量，但封禁规则同步失败：%w", err)
+	}
+	m.Term.Info(fmt.Sprintf("%s / %s 本周期已用量已设为 %d 字节", tag, label, n))
+	return nil
+}
+func (m *Manager) replaceUsage(tag, id, label string, n int64) error {
+	lock, err := m.AcquireLock()
+	if err != nil {
+		return err
+	}
+	defer lock.Release()
+	if err = m.CollectLocked(); err != nil {
+		return fmt.Errorf("无法取得最新计数，未修改：%w", err)
+	}
+	doc, err := jsonx.ReadObject(m.Paths.TrafficFile)
+	if err != nil {
+		return err
+	}
+	u := jsonx.EnsureMap(jsonx.EnsureMap(jsonx.EnsureMap(jsonx.EnsureMap(doc, "inbounds"), tag), "users"), id)
+	u["label"] = label
+	u["accountingMultiplier"] = 2
+	if lim := jsonx.Map(u, "limit"); jsonx.Bool(lim, "enabled") {
+		lim["usedBytes"] = n
+	} else {
+		u["cycles"] = map[string]any{defaultStart(doc, m.Now()): n}
+	}
+	return m.WriteTrafficAtomic(doc)
+}
+
+// UsageSnapshot reports the same accounting period as ShowUsers without
+// exposing StatsService identifiers or resetting the collector.
+func (m *Manager) UsageSnapshot(tag string) ([]map[string]any, error) {
+	cfg, err := m.Store.ReadConfig()
+	if err != nil {
+		return nil, err
+	}
+	doc, err := jsonx.ReadObject(m.Paths.TrafficFile)
+	if err != nil {
+		return nil, err
+	}
+	start := defaultStart(doc, m.Now())
+	rows := []map[string]any{}
+	for _, u := range m.Inventory(cfg) {
+		if tag != "" && u.Tag != tag {
+			continue
+		}
+		state := jsonx.MapAt(doc, "inbounds", u.Tag, "users", u.ID)
+		row := map[string]any{"tag": u.Tag, "user": u.Label, "ambiguous": u.Ambiguous}
+		if !u.Ambiguous {
+			used := cycleUsage(state, start)
+			if limit := jsonx.Map(state, "limit"); jsonx.Bool(limit, "enabled") {
+				used, _ = jsonx.Int64(limit, "usedBytes")
+				row["quotaBytes"] = limit["quotaBytes"]
+				row["cycleEnd"] = limit["cycleEnd"]
+			}
+			row["usedBytes"] = used
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
