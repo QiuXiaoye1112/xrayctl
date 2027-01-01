@@ -3,7 +3,7 @@ package frontend
 import (
 	"errors"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
 )
 
 func (p Profile) EncodeBackend(in object) error {

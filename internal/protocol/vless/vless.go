@@ -5,9 +5,9 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol"
-	"github.com/QiuXiaoye1112/xrayctl/internal/validate"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/protocol"
+	"github.com/nulleaf/xrayctl/internal/validate"
 )
 
 type vlessProtocol struct{ protocol.BaseProtocol }

@@ -17,13 +17,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/config"
-	"github.com/QiuXiaoye1112/xrayctl/internal/extension"
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/platform"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol"
-	httpproto "github.com/QiuXiaoye1112/xrayctl/internal/protocol/http"
-	"github.com/QiuXiaoye1112/xrayctl/internal/ui"
+	"github.com/nulleaf/xrayctl/internal/config"
+	"github.com/nulleaf/xrayctl/internal/extension"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/platform"
+	"github.com/nulleaf/xrayctl/internal/protocol"
+	httpproto "github.com/nulleaf/xrayctl/internal/protocol/http"
+	"github.com/nulleaf/xrayctl/internal/ui"
 )
 
 func newTestStore(t *testing.T) (*Store, *extension.Registry) {

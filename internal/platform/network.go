@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/validate"
+	"github.com/nulleaf/xrayctl/internal/validate"
 )
 
 // LocalIP describes a detected local interface address.

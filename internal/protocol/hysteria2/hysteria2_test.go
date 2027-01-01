@@ -3,7 +3,7 @@ package hysteria2
 import (
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol"
+	"github.com/nulleaf/xrayctl/internal/protocol"
 )
 
 func TestBuilderAndALPN(t *testing.T) {

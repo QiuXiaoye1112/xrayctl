@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/tsubasa"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/protocol/tsubasa"
 	wire "github.com/metacubex/mihomo/transport/tsubasa"
 )
 

@@ -11,18 +11,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/config"
-	"github.com/QiuXiaoye1112/xrayctl/internal/extension"
-	"github.com/QiuXiaoye1112/xrayctl/internal/inbound"
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/outbound"
-	"github.com/QiuXiaoye1112/xrayctl/internal/platform"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol"
-	"github.com/QiuXiaoye1112/xrayctl/internal/service"
-	"github.com/QiuXiaoye1112/xrayctl/internal/share"
-	"github.com/QiuXiaoye1112/xrayctl/internal/state"
-	"github.com/QiuXiaoye1112/xrayctl/internal/traffic"
-	"github.com/QiuXiaoye1112/xrayctl/internal/ui"
+	"github.com/nulleaf/xrayctl/internal/config"
+	"github.com/nulleaf/xrayctl/internal/extension"
+	"github.com/nulleaf/xrayctl/internal/inbound"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/outbound"
+	"github.com/nulleaf/xrayctl/internal/platform"
+	"github.com/nulleaf/xrayctl/internal/protocol"
+	"github.com/nulleaf/xrayctl/internal/service"
+	"github.com/nulleaf/xrayctl/internal/share"
+	"github.com/nulleaf/xrayctl/internal/state"
+	"github.com/nulleaf/xrayctl/internal/traffic"
+	"github.com/nulleaf/xrayctl/internal/ui"
 )
 
 // Keep external wire libraries confined to their frontend and real probes.
@@ -42,7 +42,7 @@ func TestExternalDependenciesConfinedToFrontends(t *testing.T) {
 		for _, imp := range file.Imports {
 			name, _ := strconv.Unquote(imp.Path.Value)
 			first, _, _ := strings.Cut(name, "/")
-			if !strings.Contains(first, ".") || strings.HasPrefix(name, "github.com/QiuXiaoye1112/xrayctl/") {
+			if !strings.Contains(first, ".") || strings.HasPrefix(name, "github.com/nulleaf/xrayctl/") {
 				continue
 			}
 			anyTLS := filepath.Dir(path) == "protocol/anytls" || path == "cli/anytls_real_test.go"

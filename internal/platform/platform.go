@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/config"
+	"github.com/nulleaf/xrayctl/internal/config"
 )
 
 // InitSystem identifies the Linux init system.

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
 )
 
 func TestUserDomainMenu(t *testing.T) {

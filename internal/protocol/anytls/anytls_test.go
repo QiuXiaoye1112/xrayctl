@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/frontend"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/protocol"
+	"github.com/nulleaf/xrayctl/internal/protocol/frontend"
 )
 
 func fixture() object {

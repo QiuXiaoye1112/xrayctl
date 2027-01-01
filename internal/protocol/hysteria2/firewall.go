@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/validate"
+	"github.com/nulleaf/xrayctl/internal/validate"
 )
 
 var errFirewallRead = errors.New("无法检查外部 UDP 转发规则")

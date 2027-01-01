@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/anytls"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/naive"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/tsubasa"
+	"github.com/nulleaf/xrayctl/internal/protocol"
+	"github.com/nulleaf/xrayctl/internal/protocol/anytls"
+	"github.com/nulleaf/xrayctl/internal/protocol/naive"
+	"github.com/nulleaf/xrayctl/internal/protocol/tsubasa"
 )
 
 func TestAnyTLSAndHopping(t *testing.T) {

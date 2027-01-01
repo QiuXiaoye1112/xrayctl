@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/extension"
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/platform"
-	"github.com/QiuXiaoye1112/xrayctl/internal/ui"
+	"github.com/nulleaf/xrayctl/internal/extension"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/platform"
+	"github.com/nulleaf/xrayctl/internal/ui"
 )
 
 // MetaMutator describes a metadata transformation inside a state commit transaction.

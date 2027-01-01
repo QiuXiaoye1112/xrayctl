@@ -11,7 +11,7 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol"
+	"github.com/nulleaf/xrayctl/internal/protocol"
 )
 
 func TestPaddingNegotiation(t *testing.T) {

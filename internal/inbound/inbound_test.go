@@ -7,16 +7,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/config"
-	"github.com/QiuXiaoye1112/xrayctl/internal/extension"
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/platform"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/builtin"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/hysteria2"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/shadowsocks"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/socks"
-	"github.com/QiuXiaoye1112/xrayctl/internal/state"
-	"github.com/QiuXiaoye1112/xrayctl/internal/ui"
+	"github.com/nulleaf/xrayctl/internal/config"
+	"github.com/nulleaf/xrayctl/internal/extension"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/platform"
+	"github.com/nulleaf/xrayctl/internal/protocol/builtin"
+	"github.com/nulleaf/xrayctl/internal/protocol/hysteria2"
+	"github.com/nulleaf/xrayctl/internal/protocol/shadowsocks"
+	"github.com/nulleaf/xrayctl/internal/protocol/socks"
+	"github.com/nulleaf/xrayctl/internal/state"
+	"github.com/nulleaf/xrayctl/internal/ui"
 )
 
 func newTestInboundMgr(t *testing.T, input string) (*Manager, *state.Store, *bytes.Buffer) {

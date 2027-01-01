@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Bootstrap installer for QiuXiaoye1112/xrayctl (Go static binary).
+# Bootstrap installer for nulleaf/xrayctl (Go static binary).
 
 set -Eeuo pipefail
 
 readonly BINARY_OVERRIDE="${XRAYCTL_BINARY_URL:-${XRAYCTL_SCRIPT_URL:-}}"
 readonly TARGET="${XRAYCTL_COMMAND_PATH:-/usr/local/sbin/xrayctl}"
-readonly RELEASE_BASE="https://github.com/QiuXiaoye1112/xrayctl/releases/latest/download"
+readonly RELEASE_BASE="https://github.com/nulleaf/xrayctl/releases/latest/download"
 
 info() { printf '\n信息 · %s\n' "$*"; }
 die() { printf '\n错误 · %s\n' "$*" >&2; exit 1; }

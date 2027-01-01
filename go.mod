@@ -1,4 +1,4 @@
-module github.com/QiuXiaoye1112/xrayctl
+module github.com/nulleaf/xrayctl
 
 go 1.24.0
 

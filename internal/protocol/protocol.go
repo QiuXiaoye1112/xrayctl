@@ -3,9 +3,9 @@ package protocol
 import (
 	"fmt"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/ui"
-	"github.com/QiuXiaoye1112/xrayctl/internal/validate"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/xrayctl/internal/validate"
 )
 
 // UserModel classifies how an inbound stores authenticated users.

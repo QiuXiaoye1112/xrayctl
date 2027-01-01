@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
 )
 
 // Registry stores all registered Protocol implementations in deterministic order.

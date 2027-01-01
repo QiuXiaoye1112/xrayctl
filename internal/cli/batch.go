@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/cert"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/builtin"
-	"github.com/QiuXiaoye1112/xrayctl/internal/ui"
+	"github.com/nulleaf/xrayctl/internal/cert"
+	"github.com/nulleaf/xrayctl/internal/protocol/builtin"
+	"github.com/nulleaf/xrayctl/internal/ui"
 )
 
 // Dispatch keeps legacy invocations interactive. Named options opt into a

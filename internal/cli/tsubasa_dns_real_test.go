@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/tsubasa"
-	wire "github.com/QiuXiaoye1112/xrayctl/third_party/tsubasa"
+	"github.com/nulleaf/xrayctl/internal/protocol"
+	"github.com/nulleaf/xrayctl/internal/protocol/tsubasa"
+	wire "github.com/nulleaf/xrayctl/third_party/tsubasa"
 )
 
 // Rule-mode Android sends a raw IPv4 packet, with no preceding UDP OPEN.

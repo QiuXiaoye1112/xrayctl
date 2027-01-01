@@ -8,12 +8,12 @@ Go 静态单二进制 Xray Linux CLI 管理工具（`CGO_ENABLED=0`），支持 
 
 ```bash
 # 通用 Linux（systemd，需要 root）
-curl -fsSL https://raw.githubusercontent.com/QiuXiaoye1112/xrayctl/main/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/nulleaf/xrayctl/main/install.sh | sudo bash
 ```
 
 ```sh
 # Alpine Linux（OpenRC）
-wget -qO- https://raw.githubusercontent.com/QiuXiaoye1112/xrayctl/main/alpine/install.sh | sh
+wget -qO- https://raw.githubusercontent.com/nulleaf/xrayctl/main/alpine/install.sh | sh
 ```
 
 ## 核心特性
@@ -21,7 +21,7 @@ wget -qO- https://raw.githubusercontent.com/QiuXiaoye1112/xrayctl/main/alpine/in
 - **协议支持**：VLESS（RAW / XHTTP + REALITY/TLS、WebSocket + TLS）、AnyTLS（内置 `sing-anytls` 前端）、NaiveProxy（HTTPS / HTTP/2）、SS2022（内置 Go HTTP 混淆中继）、Hysteria2（原生 QUIC + UDP 端口跳跃/限速）、Tsubasa v2、SOCKS5、HTTP
 - **出站与分流**：SOCKS5/HTTP 出站、本机 IPv4/IPv6、双栈 IPv6 优先 / IPv4 回退、入站与用户级域名分流、域名模板库
 - **证书管理**：Let's Encrypt 自动签发与每 6 小时自动续期检查（Cloudflare DNS / HTTP / Webroot / nginx / 手动 DNS / IP 证书）、PEM 导入
-- **流量与运维**：按用户流量统计与月度配额（Linux `amd64` 配套核心 [`xray-scoped`](https://github.com/QiuXiaoye1112/xrayctl/releases/tag/xray-scoped-v26.6.27-r2) 支持跨入站同名账号独立计量）、`tar.gz` 备份恢复、BBR 开关与安全卸载
+- **流量与运维**：按用户流量统计与月度配额（Linux `amd64` 配套核心 [`xray-scoped`](https://github.com/nulleaf/xrayctl/releases/tag/xray-scoped-v26.6.27-r2) 支持跨入站同名账号独立计量）、`tar.gz` 备份恢复、BBR 开关与安全卸载
 
 在「流量限制 → 3) 设置默认流量重置时间」中，按服务器本地时间填写主机每月结算日（1–31）和时间（HH:MM）。默认每月 1 日 00:00 重置，短月取当月最后一天。修改时保留本期已用流量，适用于不限额用户和新建额度。已有额度仍按各自的时间重置，可在「管理用户额度」中单独修改。
 

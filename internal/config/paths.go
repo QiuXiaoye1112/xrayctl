@@ -16,14 +16,14 @@ var (
 // Core pinned release constants matching the repository baseline.
 const (
 	XrayCorePinnedVersion = "26.6.27"
-	XrayScopedURL         = "https://github.com/QiuXiaoye1112/xrayctl/releases/download/xray-scoped-v26.6.27-r2/xray-linux-amd64"
+	XrayScopedURL         = "https://github.com/nulleaf/xrayctl/releases/download/xray-scoped-v26.6.27-r2/xray-linux-amd64"
 	XrayScopedSHA256      = "6b7f31ec10d1a530d3f9ebfd0eedfc5ad07655ffb95bf9f7c9e205f5de711784"
 	OfficialInstallerURL  = "https://github.com/XTLS/Xray-install/raw/main/install-release.sh"
 	XrayReleaseBase       = "https://github.com/XTLS/Xray-core/releases/download"
 	BackupOwnershipMagic  = "xrayctl-backup-directory-v1"
 	DefaultCollectSecs    = 60
 	DefaultCertLockWait   = 300
-	RepoOwner             = "QiuXiaoye1112"
+	RepoOwner             = "nulleaf"
 	RepoName              = "xrayctl"
 )
 

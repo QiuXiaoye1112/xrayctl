@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/naive"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/protocol/naive"
 )
 
 func naiveProbes(t *testing.T, a *App, in map[string]any, cert string, srv *httptest.Server, payload []byte, check func(error)) trafficProbes {

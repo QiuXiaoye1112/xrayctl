@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/extension"
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/platform"
-	"github.com/QiuXiaoye1112/xrayctl/internal/state"
-	"github.com/QiuXiaoye1112/xrayctl/internal/validate"
+	"github.com/nulleaf/xrayctl/internal/extension"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/platform"
+	"github.com/nulleaf/xrayctl/internal/state"
+	"github.com/nulleaf/xrayctl/internal/validate"
 )
 
 type object = map[string]any

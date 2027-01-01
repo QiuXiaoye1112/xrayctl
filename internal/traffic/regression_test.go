@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/platform"
-	httpproto "github.com/QiuXiaoye1112/xrayctl/internal/protocol/http"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/socks"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/vless"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/platform"
+	httpproto "github.com/nulleaf/xrayctl/internal/protocol/http"
+	"github.com/nulleaf/xrayctl/internal/protocol/socks"
+	"github.com/nulleaf/xrayctl/internal/protocol/vless"
 )
 
 func TestStatsRejectMalformedResponses(t *testing.T) {

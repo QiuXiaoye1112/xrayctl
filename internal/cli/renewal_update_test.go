@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/platform"
+	"github.com/nulleaf/xrayctl/internal/platform"
 )
 
 type renewalRunner struct {

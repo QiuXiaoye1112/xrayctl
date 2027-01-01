@@ -8,7 +8,7 @@ REPO_ROOT=$(cd "${SCRIPT_DIR}/.." && pwd)
 readonly REPO_ROOT
 
 source_commit=${XRAYCTL_BUILD_COMMIT:-$(git -C "$REPO_ROOT" rev-parse --short=12 HEAD 2>/dev/null || printf unknown)}
-readonly LDFLAGS="-s -w -X github.com/QiuXiaoye1112/xrayctl/internal/config.Commit=${source_commit}"
+readonly LDFLAGS="-s -w -X github.com/nulleaf/xrayctl/internal/config.Commit=${source_commit}"
 mkdir -p "$REPO_ROOT/dist"
 out=xrayctl
 if [[ ${1-} == --release ]]; then out=xrayctl-linux-amd64; fi

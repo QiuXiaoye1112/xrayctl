@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/shadowsocks"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/socks"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/vless"
-	"github.com/QiuXiaoye1112/xrayctl/internal/ui"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/protocol"
+	"github.com/nulleaf/xrayctl/internal/protocol/shadowsocks"
+	"github.com/nulleaf/xrayctl/internal/protocol/socks"
+	"github.com/nulleaf/xrayctl/internal/protocol/vless"
+	"github.com/nulleaf/xrayctl/internal/ui"
 )
 
 func TestModifyInboundMenuSequentialNumbers(t *testing.T) {

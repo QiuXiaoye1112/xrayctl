@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
 )
 
 // DefaultPeriod ignores stale period fields from versions that always

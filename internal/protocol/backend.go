@@ -3,7 +3,7 @@ package protocol
 import (
 	"fmt"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
 )
 
 // LocalBackend maps a managed frontend to a native Xray inbound. The user

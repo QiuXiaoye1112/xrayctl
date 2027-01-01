@@ -3,7 +3,7 @@ package shadowsocks
 import (
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
 )
 
 func TestBuilderMatchesFixture(t *testing.T) {

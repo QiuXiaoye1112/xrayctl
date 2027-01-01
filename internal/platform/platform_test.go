@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"os"
-	"github.com/QiuXiaoye1112/xrayctl/internal/config"
+	"github.com/nulleaf/xrayctl/internal/config"
 )
 
 type fakeRunner struct {

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/ui"
+	"github.com/nulleaf/xrayctl/internal/ui"
 )
 
 func TestManualCoverage(t *testing.T) {

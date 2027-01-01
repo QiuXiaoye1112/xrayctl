@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/anytls"
-	"github.com/QiuXiaoye1112/xrayctl/internal/state"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/xrayctl/internal/protocol/anytls"
+	"github.com/nulleaf/xrayctl/internal/state"
 	wire "github.com/sagernet/sing-anytls"
 	M "github.com/sagernet/sing/common/metadata"
 	"github.com/sagernet/sing/common/uot"

@@ -5,7 +5,7 @@ set -eu
 
 BINARY_OVERRIDE="${XRAYCTL_BINARY_URL:-${XRAYCTL_ALPINE_SCRIPT_URL:-}}"
 TARGET="${XRAYCTL_COMMAND_PATH:-/usr/local/sbin/xrayctl}"
-RELEASE_BASE="https://github.com/QiuXiaoye1112/xrayctl/releases/latest/download"
+RELEASE_BASE="https://github.com/nulleaf/xrayctl/releases/latest/download"
 
 info() { printf '\n信息 · %s\n' "$*"; }
 die() { printf '\n错误 · %s\n' "$*" >&2; exit 1; }

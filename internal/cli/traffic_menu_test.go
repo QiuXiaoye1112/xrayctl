@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/jsonx"
-	httpproto "github.com/QiuXiaoye1112/xrayctl/internal/protocol/http"
-	"github.com/QiuXiaoye1112/xrayctl/internal/traffic"
+	"github.com/nulleaf/xrayctl/internal/jsonx"
+	httpproto "github.com/nulleaf/xrayctl/internal/protocol/http"
+	"github.com/nulleaf/xrayctl/internal/traffic"
 )
 
 func TestTrafficMenuResetSchedules(t *testing.T) {

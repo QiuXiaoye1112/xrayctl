@@ -3,8 +3,8 @@ package naive
 import (
 	"context"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/protocol/frontend"
-	"github.com/QiuXiaoye1112/xrayctl/internal/state"
+	"github.com/nulleaf/xrayctl/internal/protocol/frontend"
+	"github.com/nulleaf/xrayctl/internal/state"
 )
 
 func NewManager(store *state.Store) *frontend.Manager {

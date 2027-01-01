@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/QiuXiaoye1112/xrayctl/internal/platform"
+	"github.com/nulleaf/xrayctl/internal/platform"
 )
 
 const externalRules = `table inet sbctl_hy2_hop {
