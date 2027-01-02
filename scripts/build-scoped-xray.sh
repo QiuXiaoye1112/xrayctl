@@ -10,5 +10,5 @@ cd "$work/core"
 git apply "$root/patches/xr-account.patch" "$root/patches/local-fallback.patch"
 mkdir -p "$root/dist"
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -mod=readonly \
-  -ldflags '-s -w -X github.com/xtls/xray-core/core.build=xctl-scoped-v1' \
+  -ldflags '-s -w -X github.com/xtls/xray-core/core.build=flubox-scoped-v1' \
   -o "$root/dist/xray-scoped" ./main

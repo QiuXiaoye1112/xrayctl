@@ -85,7 +85,7 @@ if __name__=='__main__':
     personal=copy.deepcopy(rules[2:4])
     for r in personal:
         r['domain']=['full:dual.test']
-        r['ruleTag']=r['ruleTag'].replace('xrayctl-domain:2','xrayctl-user-domain:personal')
+        r['ruleTag']=r['ruleTag'].replace('flubox-domain:2','flubox-user-domain:personal')
         r['user']=['bob']
     rules[:0]=personal
     check(sys.argv[1],cfg,len(sys.argv)>3)

@@ -18,7 +18,7 @@ index 0000000..3a84c3b
 +)
 +
 +// Only the two plain freedom outbounds and adjacent rules created by
-+// xrayctl are eligible. Never attach fallback to a shared IPv6 outbound:
++// flubox are eligible. Never attach fallback to a shared IPv6 outbound:
 +// another domain can have a different IPv4 or deliberately have none.
 +func localSource(o OutboundDetourConfig, ipv4 bool) (netip.Addr, bool) {
 +	if o.Protocol != "freedom" || o.SendThrough == nil || o.ProxySettings != nil ||
@@ -44,8 +44,8 @@ index 0000000..3a84c3b
 +	made := make(map[string]bool)
 +	for i := 1; i < len(r.Rule); i++ {
 +		v6, base := r.Rule[i-1], r.Rule[i]
-+		if v6.RuleTag != "xrayctl-v6:"+base.RuleTag || len(base.Domain) == 0 ||
-+			!(strings.HasPrefix(base.RuleTag, "xrayctl-domain:") || strings.HasPrefix(base.RuleTag, "xrayctl-user-domain:")) {
++		if v6.RuleTag != "flubox-v6:"+base.RuleTag || len(base.Domain) == 0 ||
++			!(strings.HasPrefix(base.RuleTag, "flubox-domain:") || strings.HasPrefix(base.RuleTag, "flubox-user-domain:")) {
 +			continue
 +		}
 +		// A custom rule with different domain, inbound, user or network
@@ -105,7 +105,7 @@ index c8ff162..4d9557b 100644
  }
  
  type OutboundDetourConfig struct {
-+	Prefer6        string `json:"xrayctlPrefer6"`
++	Prefer6        string `json:"fluboxPrefer6"`
 +	fallbackIP     []byte
  	Protocol       string           `json:"protocol"`
  	SendThrough    *string          `json:"sendThrough"`

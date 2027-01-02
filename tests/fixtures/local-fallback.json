@@ -51,7 +51,7 @@
       "settings": {
         "domainStrategy": "ForceIPv4"
       },
-      "xrayctlPrefer6": "local---1"
+      "fluboxPrefer6": "local---1"
     },
     {
       "tag": "local-prefer6---1-via-127.0.0.3",
@@ -59,7 +59,7 @@
       "settings": {
         "domainStrategy": "ForceIPv4"
       },
-      "xrayctlPrefer6": "local---1",
+      "fluboxPrefer6": "local---1",
       "sendThrough": "127.0.0.3"
     }
   ],
@@ -76,7 +76,7 @@
           "full:noa.test"
         ],
         "outboundTag": "local---1",
-        "ruleTag": "xrayctl-v6:xrayctl-domain:demo",
+        "ruleTag": "flubox-v6:flubox-domain:demo",
         "ip": [
           "::/0"
         ]
@@ -92,7 +92,7 @@
           "full:noa.test"
         ],
         "outboundTag": "local-prefer6---1-via-127.0.0.2",
-        "ruleTag": "xrayctl-domain:demo"
+        "ruleTag": "flubox-domain:demo"
       },
       {
         "type": "field",
@@ -103,7 +103,7 @@
           "full:second.test"
         ],
         "outboundTag": "local---1",
-        "ruleTag": "xrayctl-v6:xrayctl-domain:2",
+        "ruleTag": "flubox-v6:flubox-domain:2",
         "ip": [
           "::/0"
         ]
@@ -117,7 +117,7 @@
           "full:second.test"
         ],
         "outboundTag": "local-prefer6---1-via-127.0.0.3",
-        "ruleTag": "xrayctl-domain:2"
+        "ruleTag": "flubox-domain:2"
       },
       {
         "type": "field",
@@ -128,10 +128,10 @@
           "full:strict.test"
         ],
         "outboundTag": "local---1",
-        "ruleTag": "xrayctl-domain:strict"
+        "ruleTag": "flubox-domain:strict"
       }
     ],
     "domainStrategy": "IPOnDemand"
   },
-  "xrayctlPreviousStrategy": null
+  "fluboxPreviousStrategy": null
 }
