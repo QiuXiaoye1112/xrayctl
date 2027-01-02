@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/platform"
+	"github.com/nulleaf/flubox/internal/platform"
 )
 
 const externalRules = `table inet sbctl_hy2_hop {
@@ -16,7 +16,7 @@ const externalRules = `table inet sbctl_hy2_hop {
   ip6 daddr 2001:db8::1 udp dport 30000-50000 dnat ip6 to [2001:db8::1]:16866
  }
 }
-table inet xrayctl_hy2_hop {
+table inet flubox_hy2_hop {
  chain prerouting {
   ip6 daddr 2001:db8::2 udp dport 30000-50000 dnat ip6 to [2001:db8::2]:15685
  }
@@ -80,7 +80,7 @@ func TestExternalNATFilters(t *testing.T) {
 		{"nft", "table inet other {\n udp dport 30500 accept comment \"dnat\"", false},
 		{"iptables", "-A PREROUTING -d 192.0.2.0/24 -p udp --dport 30500:30600 -j DNAT --to-destination 192.0.2.1:8080", true},
 		{"iptables", "-A PREROUTING -d 192.0.2.3/32 -p udp --dport 30500 -j REDIRECT", false},
-		{"iptables", "-A XRAYCTL_HY2_HOP -p udp --dport 30500 -j REDIRECT", false},
+		{"iptables", "-A FLUBOX_HY2_HOP -p udp --dport 30500 -j REDIRECT", false},
 		{"ip6tables", "-A PREROUTING -p udp --dport 30500 -j REDIRECT", false},
 	} {
 		if err := externalConflict(c.backend, c.rule, "192.0.2.1", 30000, 31000); (err != nil) != c.conflict {

@@ -116,6 +116,6 @@ func TestUDPServiceOpenRCLogNamesMatchServiceLogs(t *testing.T) {
 	}
 	src := string(data)
 	if !strings.Contains(src, `ss2022-udp.log`) || !strings.Contains(src, `ss2022-udp-error.log`) {
-		t.Fatal("expected OpenRC xrayctl-ss2022-udp unit to use ss2022-udp.log / ss2022-udp-error.log")
+		t.Fatal("expected OpenRC flubox-ss2022-udp unit to use ss2022-udp.log / ss2022-udp-error.log")
 	}
 }

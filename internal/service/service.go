@@ -1,7 +1,6 @@
 package service
 
 import (
-	"archive/zip"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -16,13 +15,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 // Manager handles Xray installation, scoped-core upgrade, runtime permissions,
@@ -124,13 +123,11 @@ func (m *Manager) SetupRuntimeAccess() error {
 			_, _ = m.Platform.Run("groupadd", "--system", m.Paths.RuntimeGroup)
 			createdGroup = true
 		}
-		logUser = "root"
-		if m.Platform.ServiceExists("") {
-			if res, err := m.Platform.Run("systemctl", "show", m.Paths.ServiceName, "--property=User", "--value"); err == nil {
-				if u := strings.TrimSpace(res.Stdout); u != "" {
-					logUser = u
-				}
+		if _, err := user.Lookup(m.Paths.RuntimeUser); err != nil && m.Paths.RuntimeUser != "" {
+			if _, err := m.Platform.Run("useradd", "--system", "--no-create-home", "--shell", "/usr/sbin/nologin", "--gid", m.Paths.RuntimeGroup, m.Paths.RuntimeUser); err != nil {
+				return fmt.Errorf("创建运行用户失败：%w", err)
 			}
+			createdUser = true
 		}
 	}
 	uid, gid := lookupUIDGID(m.Paths.RuntimeOwner, m.Paths.RuntimeGroup)
@@ -212,7 +209,7 @@ const accountingEnv = "XRAY_BUF_SPLICE=disable"
 func (m *Manager) configureAccounting() error {
 	switch m.Platform.DetectInitSystem() {
 	case platform.InitSystemd:
-		path := filepath.Join(m.Paths.SystemdOverrideDir, "20-xrayctl-access.conf")
+		path := filepath.Join(m.Paths.SystemdOverrideDir, "20-flubox-access.conf")
 		dropIn := fmt.Sprintf("[Service]\nSupplementaryGroups=%s\nEnvironment=%s\n", m.Paths.RuntimeGroup, accountingEnv)
 		if current, err := os.ReadFile(path); err == nil && string(current) == dropIn {
 			return nil
@@ -220,7 +217,7 @@ func (m *Manager) configureAccounting() error {
 		if err := jsonx.WriteFileAtomic(path, []byte(dropIn), 0644, -1, -1); err != nil {
 			return err
 		}
-		_ = os.Remove(filepath.Join(m.Paths.SystemdOverrideDir, "20-xrayctl-certificates.conf"))
+		_ = os.Remove(filepath.Join(m.Paths.SystemdOverrideDir, "20-flubox-certificates.conf"))
 		m.Platform.DaemonReload()
 	case platform.InitOpenRC:
 		path := m.Paths.OpenRCService
@@ -238,7 +235,7 @@ func (m *Manager) configureAccounting() error {
 		if err != nil {
 			return err
 		}
-		const marker = `description="Xray Service managed by xrayctl"`
+		const marker = `description="Xray Service managed by flubox"`
 		if strings.Contains(string(data), marker) && !strings.Contains(string(data), "XRAY_BUF_SPLICE=") {
 			updated := strings.Replace(string(data), marker, marker+"\nexport "+accountingEnv, 1)
 			return jsonx.WriteFileAtomic(path, []byte(updated), info.Mode().Perm(), -1, -1)
@@ -300,7 +297,7 @@ func downloadToFile(url, dest string, timeout time.Duration) error {
 	return out.Close()
 }
 
-// ScopedCoreUpgrade atomically swaps in the verified pinned xctl-scoped-v1 core.
+// ScopedCoreUpgrade atomically swaps in the verified pinned flubox-scoped-v1 core.
 func (m *Manager) ScopedCoreUpgrade(mode string) error {
 	if !m.scopedCoreSupported() || !m.Store.XrayInstalled() {
 		if mode == "install" {
@@ -328,20 +325,8 @@ func (m *Manager) ScopedCoreUpgrade(mode string) error {
 	defer func() { _ = os.RemoveAll(stage) }()
 	newBin := filepath.Join(stage, "new")
 	prevBin := filepath.Join(stage, "previous")
-	m.Term.Info("正在下载支持跨入站同名用户的 Xray 核心。")
-	if err := downloadToFile(config.XrayScopedURL, newBin, 240*time.Second); err != nil {
+	if err := m.prepareCore(newBin); err != nil {
 		return err
-	}
-	actual, err := fileSHA256(newBin)
-	if err != nil || actual != config.XrayScopedSHA256 {
-		return errors.New("Xray 核心 SHA-256 校验失败。")
-	}
-	if err := os.Chmod(newBin, 0o755); err != nil {
-		return err
-	}
-	res, err := m.Platform.Run(newBin, "version")
-	if err != nil || !strings.Contains(res.Stdout, " xctl-scoped-v1 ") {
-		return errors.New("下载的核心不含 xctl-scoped-v1 支持。")
 	}
 	if err := copyBin(m.Paths.XrayBin, prevBin, 0o755); err != nil {
 		return err
@@ -387,7 +372,7 @@ func copyBin(src, dst string, mode os.FileMode) error {
 func (m *Manager) writeOpenRCService() error {
 	rc := fmt.Sprintf(`#!/sbin/openrc-run
 name="Xray"
-description="Xray Service managed by xrayctl"
+description="Xray Service managed by flubox"
 command="%s"
 command_args="run -config %s"
 command_user="%s:%s"
@@ -423,74 +408,6 @@ start_pre() {
 	return os.WriteFile(m.Paths.OpenRCService, []byte(rc), 0o755)
 }
 
-func (m *Manager) installXrayCoreOpenRC(requested string) error {
-	const asset = "Xray-linux-64.zip"
-	if requested == "" {
-		requested = config.XrayCorePinnedVersion
-	}
-	version := "v" + strings.TrimPrefix(requested, "v")
-	base := config.XrayReleaseBase + "/" + version
-	work, err := os.MkdirTemp(m.Paths.TmpDir, "xrayctl-openrc.*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.RemoveAll(work) }()
-	archive := filepath.Join(work, asset)
-	dgst := archive + ".dgst"
-	m.Term.Info("正在下载 Xray " + version + "。")
-	if err := downloadToFile(base+"/"+asset, archive, 180*time.Second); err != nil {
-		return fmt.Errorf("Xray 下载失败：%w", err)
-	}
-	if err := downloadToFile(base+"/"+asset+".dgst", dgst, 60*time.Second); err != nil {
-		return fmt.Errorf("Xray 校验文件下载失败：%w", err)
-	}
-	dgstBytes, _ := os.ReadFile(dgst)
-	expected := ""
-	for _, line := range strings.Split(string(dgstBytes), "\n") {
-		if strings.HasPrefix(line, "SHA2-256= ") {
-			expected = strings.TrimSpace(strings.TrimPrefix(line, "SHA2-256= "))
-			break
-		}
-	}
-	actual, err := fileSHA256(archive)
-	if err != nil || expected == "" || actual != expected {
-		return errors.New("Xray SHA-256 校验失败。")
-	}
-	zr, err := zip.OpenReader(archive)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = zr.Close() }()
-	_ = os.MkdirAll(filepath.Dir(m.Paths.XrayBin), 0o755)
-	_ = os.MkdirAll(m.Paths.XrayShareDir, 0o755)
-	for _, f := range zr.File {
-		var dst string
-		var mode os.FileMode
-		switch f.Name {
-		case "xray":
-			dst, mode = m.Paths.XrayBin, 0o755
-		case "geoip.dat", "geosite.dat":
-			dst, mode = filepath.Join(m.Paths.XrayShareDir, f.Name), 0o644
-		default:
-			continue
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return err
-		}
-		data, err := io.ReadAll(rc)
-		_ = rc.Close()
-		if err != nil {
-			return err
-		}
-		if err := jsonx.WriteFileAtomic(dst, data, mode, -1, -1); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// Only skip the installer if both geo assets are regular files.
 func (m *Manager) hasGeoAssets() bool {
 	for _, name := range []string{"geoip.dat", "geosite.dat"} {
 		info, err := os.Stat(filepath.Join(m.Paths.XrayShareDir, name))
@@ -506,16 +423,8 @@ func (m *Manager) InstallOrUpdateXray(version string) error {
 	if !m.scopedCoreSupported() {
 		return errors.New("仅支持 Linux AMD64。")
 	}
-	if version == "" {
-		version = config.XrayCorePinnedVersion
-	}
-	scoped := false
-	if m.scopedCoreSupported() {
-		if strings.TrimPrefix(version, "v") == config.XrayCorePinnedVersion {
-			scoped = true
-		} else if m.TrafficScoped != nil && m.TrafficScoped() {
-			return errors.New("切换到官方核心会合并同名账号的计数。请使用不带版本号的安装命令。")
-		}
+	if err := checkCoreVersion(version); err != nil {
+		return err
 	}
 	if m.Platform.ServiceIsActive("") && m.TrafficManaged != nil && m.TrafficManaged() && m.TrafficCollect != nil {
 		if err := m.TrafficCollect(); err != nil {
@@ -523,40 +432,21 @@ func (m *Manager) InstallOrUpdateXray(version string) error {
 		}
 	}
 	var preserved map[string]any
+	if err := m.ensureGeoAssets(); err != nil {
+		return err
+	}
 	if cfg, err := m.Store.ReadConfig(); err == nil {
 		if err := m.Store.ValidateCandidate(cfg); err != nil {
 			return err
 		}
 		preserved = cfg
-	}
-	if scoped && m.Store.XrayInstalled() && m.hasGeoAssets() && m.Platform.ServiceExists("") {
-		m.Term.Info("保留现有服务和地理数据，检查核心版本。")
-	} else if m.Platform.DetectInitSystem() == platform.InitOpenRC {
-		if err := m.installXrayCoreOpenRC(version); err != nil {
-			return err
-		}
-	} else {
-		installer, err := m.Store.TempJSONFile()
-		if err != nil {
-			return err
-		}
-		defer func() { _ = os.Remove(installer) }()
-		m.Term.Info("从 XTLS 官方仓库下载安装脚本。")
-		if err := downloadToFile(config.OfficialInstallerURL, installer, 180*time.Second); err != nil {
-			return err
-		}
-		_ = os.Chmod(installer, 0o700)
-		if _, err := os.Stat(m.Paths.ConfigFile); err != nil {
-			_ = m.Store.WriteDefaultConfig()
-		}
-		res, err := m.Platform.Run("bash", installer, "install", "--version", strings.TrimPrefix(version, "v"))
-		if err != nil {
-			m.Term.Error("Xray 安装失败，安装器输出如下：", res.Stdout+res.Stderr)
-			return ui.Reported(err)
-		}
+	} else if !os.IsNotExist(err) {
+		return err
 	}
 	if !m.Store.XrayInstalled() {
-		return fmt.Errorf("Xray 安装后未找到：%s", m.Paths.XrayBin)
+		if err := m.installFirstCore(); err != nil {
+			return err
+		}
 	}
 	if err := m.SetupRuntimeAccess(); err != nil {
 		return err
@@ -565,7 +455,9 @@ func (m *Manager) InstallOrUpdateXray(version string) error {
 		if err := m.Store.WriteConfigAtomic(preserved); err != nil {
 			return err
 		}
-		_ = m.Store.EnsureConfig()
+		if err := m.Store.EnsureConfig(); err != nil {
+			return err
+		}
 	} else {
 		if err := m.Store.WriteDefaultConfig(); err != nil {
 			return err
@@ -588,19 +480,17 @@ func (m *Manager) InstallOrUpdateXray(version string) error {
 		if err := m.writeOpenRCService(); err != nil {
 			return err
 		}
+	} else if err := m.writeSystemdService(); err != nil {
+		return err
 	}
 	if err := m.InstallQuickCommand(); err != nil {
 		return err
 	}
-	_ = m.Platform.ServiceEnable("")
-	if scoped {
-		if err := m.ScopedCoreUpgrade("install"); err != nil {
-			return err
-		}
-	} else {
-		if err := m.RestartService(false); err != nil {
-			return err
-		}
+	if err := m.Platform.ServiceEnable(""); err != nil {
+		return err
+	}
+	if err := m.ScopedCoreUpgrade("install"); err != nil {
+		return err
 	}
 	for _, ext := range m.Ext.All() {
 		ext.PostXrayInstall()
@@ -682,7 +572,7 @@ func (m *Manager) UpdateScriptResources() error {
 		} else if m.Platform.DetectInitSystem() == platform.InitOpenRC {
 			rcPath := m.Paths.TrafficOpenRCService()
 			if _, err := os.Stat(rcPath); err == nil {
-				_ = m.Platform.ServiceRestart("xrayctl-traffic-collect", false)
+				_ = m.Platform.ServiceRestart("flubox-traffic-collect", false)
 			}
 		}
 	}
@@ -698,7 +588,7 @@ func (m *Manager) UpdateScriptResources() error {
 			}
 		}
 	}
-	m.Term.Info("xrayctl 管理脚本已更新。")
+	m.Term.Info("flubox 管理脚本已更新。")
 	return nil
 }
 
@@ -840,7 +730,7 @@ func (m *Manager) BBRStateSummary() string {
 	return "未启用"
 }
 
-// DisableBBR reverts xrayctl-managed BBR settings.
+// DisableBBR reverts flubox-managed BBR settings.
 func (m *Manager) DisableBBR() error {
 	if err := os.Remove(m.Paths.BBRConfig); err != nil && !os.IsNotExist(err) {
 		return err

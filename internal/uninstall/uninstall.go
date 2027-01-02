@@ -8,12 +8,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 var dangerousPaths = map[string]bool{
@@ -102,17 +102,17 @@ func hasBackupMarker(paths *config.Paths) bool {
 // Run executes the full ownership-verified uninstallation after explicit DELETE confirmation.
 func (m *Manager) Run() error {
 	m.Term.Heading("卸载清理")
-	m.Term.CardOpen("⚠ 即将永久删除以下 xrayctl 受管数据（不保留备份）")
+	m.Term.CardOpen("⚠ 即将永久删除以下 flubox 受管数据（不保留备份）")
 	m.Term.CardLine("• Xray 核心程序、所有入站配置及用户凭据")
 	m.Term.CardLine("• 托管扩展服务与运行时规则")
 	m.Term.CardLine("• 托管 TLS 证书副本、Let's Encrypt 证书与续期任务")
 	m.Term.CardLine("• Cloudflare 凭据、独立 Certbot 环境与 BBR 持久化配置")
-	m.Term.CardLine("• 运行日志、元数据及全部 xrayctl 手动备份")
+	m.Term.CardLine("• 运行日志、元数据及全部 flubox 手动备份")
 	m.Term.CardClose()
 	m.Term.CardOpen("✓ 以下系统组件与外部文件将保持原样")
 	m.Term.CardLine("• 系统 Nginx / Apache / 其他服务与系统软件包 (curl/python3/jq)")
 	m.Term.CardLine("• 系统 Certbot、/etc/letsencrypt 及其他网站证书")
-	m.Term.CardLine("• Cloudflare DNS 记录及非 xrayctl 管理的配置")
+	m.Term.CardLine("• Cloudflare DNS 记录及非 flubox 管理的配置")
 	m.Term.CardClose()
 
 	ans, err := m.Term.ReadLine("\n  请输入 DELETE 确认卸载: ")
@@ -142,7 +142,7 @@ func (m *Manager) Run() error {
 			_ = m.Store.MetaResourceRemoveExisting("renewHook")
 			return nil
 		}
-		m.Platform.ServiceDisableNow("xrayctl-certbot-renew.timer")
+		m.Platform.ServiceDisableNow("flubox-certbot-renew.timer")
 		_ = os.Remove(m.Paths.CertRenewSystemdService())
 		_ = os.Remove(m.Paths.CertRenewSystemdTimer())
 		m.Platform.DaemonReload()
@@ -203,9 +203,7 @@ func (m *Manager) Run() error {
 	runStep("卸载 Xray 核心", func() error {
 		m.Platform.ServiceDisableNow(m.Paths.ServiceName)
 		_ = os.Remove(m.Paths.OpenRCService)
-		_ = os.Remove(filepath.Join(m.Paths.SystemdUnitDir, "xray.service"))
-		_ = os.Remove(filepath.Join(m.Paths.SystemdUnitDir, "xray@.service"))
-		_ = os.RemoveAll(filepath.Join(m.Paths.SystemdUnitDir, "xray.service.d"))
+		_ = os.Remove(filepath.Join(m.Paths.SystemdUnitDir, m.Paths.SystemdUnit))
 		_ = os.Remove(m.Paths.XrayBin)
 		_ = os.RemoveAll(m.Paths.XrayShareDir)
 		m.Platform.DaemonReload()
@@ -213,8 +211,8 @@ func (m *Manager) Run() error {
 	})
 	runStep("清理 systemd 覆盖", func() error {
 		if m.Platform.DetectInitSystem() == platform.InitSystemd {
-			_ = os.Remove(filepath.Join(m.Paths.SystemdOverrideDir, "20-xrayctl-access.conf"))
-			_ = os.Remove(filepath.Join(m.Paths.SystemdOverrideDir, "20-xrayctl-certificates.conf"))
+			_ = os.Remove(filepath.Join(m.Paths.SystemdOverrideDir, "20-flubox-access.conf"))
+			_ = os.Remove(filepath.Join(m.Paths.SystemdOverrideDir, "20-flubox-certificates.conf"))
 			_ = os.Remove(m.Paths.SystemdOverrideDir)
 			m.Platform.DaemonReload()
 		}
@@ -233,7 +231,7 @@ func (m *Manager) Run() error {
 				_, _ = m.Platform.Run("userdel", m.Paths.RuntimeUser)
 			}
 		}
-		if ownedGroup != "" || m.Paths.RuntimeGroup == "xrayctl" {
+		if ownedGroup != "" || m.Paths.RuntimeGroup == "flubox" {
 			if m.Platform.DetectInitSystem() == platform.InitOpenRC {
 				_, _ = m.Platform.Run("delgroup", m.Paths.RuntimeGroup)
 			} else {
@@ -257,7 +255,7 @@ func (m *Manager) Run() error {
 		}
 		return nil
 	})
-	runStep("删除 xrayctl 配置", func() error {
+	runStep("删除 flubox 配置", func() error {
 		_ = os.Remove(m.Paths.ConfigFile)
 		if _, err := os.Stat(m.Paths.CertDir); err == nil {
 			_ = safeRemoveManagedDir(m.Term, metaSnap, "certDir", m.Paths.CertDir)
@@ -300,7 +298,6 @@ func (m *Manager) Run() error {
 func (m *Manager) ScanResiduals() int {
 	paths := []string{
 		m.Paths.XrayBin,
-		"/usr/local/bin/xray-linux-*",
 		m.Paths.QuickCommand,
 		m.Paths.QuickSymlink,
 		m.Paths.ConfigDir,
@@ -311,9 +308,7 @@ func (m *Manager) ScanResiduals() int {
 		m.Paths.CertbotLogsDir,
 		m.Paths.CertRenewSystemdTimer(),
 		m.Paths.CertRenewSystemdService(),
-		filepath.Join(m.Paths.SystemdUnitDir, "xray.service"),
-		filepath.Join(m.Paths.SystemdUnitDir, "xray@.service"),
-		filepath.Join(m.Paths.SystemdUnitDir, "xray.service.d"),
+		filepath.Join(m.Paths.SystemdUnitDir, m.Paths.SystemdUnit),
 		m.Paths.OpenRCService,
 		m.Paths.CertRenewHook,
 		m.Paths.BackupDir,

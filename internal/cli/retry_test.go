@@ -16,15 +16,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/inbound"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol/hysteria2"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/traffic"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/inbound"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol/hysteria2"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/traffic"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 type stubRunner struct{}
@@ -94,12 +94,12 @@ func setupHy2HopApp(t *testing.T, inbounds []map[string]any, hopRanges map[strin
 	cfgDir := filepath.Join(dir, "etc")
 	paths := &config.Paths{
 		ConfigDir: cfgDir, ConfigFile: filepath.Join(cfgDir, "config.json"),
-		MetaFile: filepath.Join(cfgDir, "xrayctl.meta.json"), CertDir: filepath.Join(cfgDir, "certs"),
-		BackupDir: filepath.Join(dir, "backup"), BackupOwnershipFile: filepath.Join(dir, "backup", ".xrayctl-owned"),
+		MetaFile: filepath.Join(cfgDir, "flubox.meta.json"), CertDir: filepath.Join(cfgDir, "certs"),
+		BackupDir: filepath.Join(dir, "backup"), BackupOwnershipFile: filepath.Join(dir, "backup", ".flubox-owned"),
 		TrafficFile: filepath.Join(dir, "lib", "traffic.json"), TrafficLock: filepath.Join(dir, "traffic.lock"),
 		LockFile: filepath.Join(dir, "lock"), LogDir: filepath.Join(dir, "log"), TmpDir: dir,
-		XrayBin: filepath.Join(dir, "no-xray"), QuickCommand: filepath.Join(dir, "xrayctl"),
-		QuickSymlink: filepath.Join(dir, "bin", "xrayctl"), SystemdUnitDir: filepath.Join(dir, "systemd"),
+		XrayBin: filepath.Join(dir, "no-xray"), QuickCommand: filepath.Join(dir, "flubox"),
+		QuickSymlink: filepath.Join(dir, "bin", "flubox"), SystemdUnitDir: filepath.Join(dir, "systemd"),
 		OpenRCInitDir: filepath.Join(dir, "init.d"), ServiceName: "xray", PlatformOverride: "systemd", Testing: true,
 	}
 	var out, errBuf bytes.Buffer
@@ -386,7 +386,7 @@ func TestInteractiveRetryFlows(t *testing.T) {
 		found := false
 		for _, raw := range jsonx.Slice(jsonx.Map(cfg, "routing"), "rules") {
 			r, _ := raw.(map[string]any)
-			if strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-user-domain:") {
+			if strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-user-domain:") {
 				if got := jsonx.String(r, "outboundTag"); got != "local-127-0-0-1" {
 					t.Fatalf("outboundTag = %q, want local-127-0-0-1", got)
 				}

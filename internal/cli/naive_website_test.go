@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/protocol/naive"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/protocol/naive"
 )
 
 func TestNaiveWebsiteMenu(t *testing.T) {

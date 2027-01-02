@@ -5,15 +5,15 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol/builtin"
-	"github.com/nulleaf/xrayctl/internal/protocol/socks"
-	"github.com/nulleaf/xrayctl/internal/protocol/vless"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol/builtin"
+	"github.com/nulleaf/flubox/internal/protocol/socks"
+	"github.com/nulleaf/flubox/internal/protocol/vless"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 func newTestTrafficMgr(t *testing.T, now string) (*Manager, *state.Store) {
@@ -22,7 +22,7 @@ func newTestTrafficMgr(t *testing.T, now string) (*Manager, *state.Store) {
 	cfgDir := filepath.Join(dir, "etc")
 	paths := &config.Paths{
 		ConfigDir: cfgDir, ConfigFile: filepath.Join(cfgDir, "config.json"),
-		MetaFile: filepath.Join(cfgDir, "xrayctl.meta.json"), LockFile: filepath.Join(dir, "lock"),
+		MetaFile: filepath.Join(cfgDir, "flubox.meta.json"), LockFile: filepath.Join(dir, "lock"),
 		TrafficFile: filepath.Join(dir, "lib", "traffic.json"), TrafficLock: filepath.Join(dir, "traffic.lock"),
 		LogDir: filepath.Join(dir, "log"), TmpDir: dir, XrayBin: filepath.Join(dir, "no-xray"),
 		ServiceName: "xray", PlatformOverride: "systemd", Testing: true, TrafficNow: now,
@@ -126,13 +126,13 @@ func TestInventorySamplesMultiplierAndBuildLimitConfig(t *testing.T) {
 	u["limit"] = map[string]any{"enabled": true, "usedBytes": 600, "quotaBytes": 500}
 	limited := BuildLimitConfig(prepped, doc, inv)
 	rules := jsonx.Slice(jsonx.Map(limited, "routing"), "rules")
-	if len(rules) != 3 || jsonx.String(rules[0].(map[string]any), "outboundTag") != "xrayctl-user-deny" {
+	if len(rules) != 3 || jsonx.String(rules[0].(map[string]any), "outboundTag") != "flubox-user-deny" {
 		t.Fatalf("expected deny rule prepended before 2 default rules, got %#v", rules)
 	}
 	u["limit"] = map[string]any{"enabled": true, "usedBytes": 100, "quotaBytes": 500}
 	unblocked := BuildLimitConfig(limited, doc, inv)
 	for _, raw := range jsonx.Slice(jsonx.Map(unblocked, "routing"), "rules") {
-		if jsonx.String(raw.(map[string]any), "outboundTag") == "xrayctl-user-deny" {
+		if jsonx.String(raw.(map[string]any), "outboundTag") == "flubox-user-deny" {
 			t.Fatal("expected deny rule to be removed when under quota")
 		}
 	}

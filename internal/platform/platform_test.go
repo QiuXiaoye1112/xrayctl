@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"os"
-	"github.com/nulleaf/xrayctl/internal/config"
+	"github.com/nulleaf/flubox/internal/config"
 )
 
 type fakeRunner struct {

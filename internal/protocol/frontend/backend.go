@@ -3,7 +3,7 @@ package frontend
 import (
 	"errors"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/jsonx"
 )
 
 func (p Profile) EncodeBackend(in object) error {
@@ -17,7 +17,7 @@ func (p Profile) EncodeBackend(in object) error {
 		}
 		delete(in, k)
 	}
-	in["xrayctlFrontend"] = front
+	in["fluboxFrontend"] = front
 	in["protocol"], in["listen"], in["port"] = "vless", "127.0.0.1", in["backendPort"]
 	delete(in, "backendPort")
 	return nil
@@ -27,7 +27,7 @@ func (p Profile) DecodeBackend(in object) error {
 	if jsonx.String(in, "protocol") != "vless" || jsonx.String(in, "listen") != "127.0.0.1" || in["streamSettings"] != nil {
 		return errors.New(p.Title + " 后端必须是仅监听 127.0.0.1 的本机 VLESS 入站")
 	}
-	front := jsonx.Map(in, "xrayctlFrontend")
+	front := jsonx.Map(in, "fluboxFrontend")
 	in["backendPort"] = in["port"]
 	for _, k := range []string{"protocol", "listen", "port", "streamSettings"} {
 		delete(in, k)
@@ -35,6 +35,6 @@ func (p Profile) DecodeBackend(in object) error {
 			in[k] = value
 		}
 	}
-	delete(in, "xrayctlFrontend")
+	delete(in, "fluboxFrontend")
 	return p.ValidateInbound(in)
 }

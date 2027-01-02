@@ -6,12 +6,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 // Manager implements outbound proxies, local sendThrough bindings, IPv6-prefer
@@ -89,7 +89,7 @@ func (m *Manager) ResolveReference(cfg map[string]any, ref string) (string, erro
 		if !ok {
 			continue
 		}
-		if jsonx.String(out, "protocol") == "freedom" && out["xrayctlPrefer6"] == nil {
+		if jsonx.String(out, "protocol") == "freedom" && out["fluboxPrefer6"] == nil {
 			st := jsonx.String(out, "sendThrough")
 			if st != "" && strings.EqualFold(st, ref) {
 				tag := jsonx.String(out, "tag")
@@ -177,7 +177,7 @@ func StagePrefer6Outbound(cfg map[string]any, v6, v4 string) error {
 		"tag":            wrapTag,
 		"protocol":       "freedom",
 		"settings":       map[string]any{"domainStrategy": "ForceIPv4"},
-		"xrayctlPrefer6": sixTag,
+		"fluboxPrefer6": sixTag,
 	}
 	if proxy == "" {
 		wrapOut["sendThrough"] = v4
@@ -226,20 +226,20 @@ func (m *Manager) StageLocalOutbound(cfg map[string]any, ip string) error {
 	return nil
 }
 
-// SyncPrefer6 rebuilds derived `xrayctl-v6:*` rules adjacent to prefer6 domain rules
-// and toggles routing.domainStrategy = "IPOnDemand" while preserving xrayctlPreviousStrategy.
+// SyncPrefer6 rebuilds derived `flubox-v6:*` rules adjacent to prefer6 domain rules
+// and toggles routing.domainStrategy = "IPOnDemand" while preserving fluboxPreviousStrategy.
 func SyncPrefer6(cfg map[string]any) error {
 	hasPrefer := false
 	for _, raw := range jsonx.Slice(cfg, "outbounds") {
-		if o, ok := raw.(map[string]any); ok && o["xrayctlPrefer6"] != nil {
+		if o, ok := raw.(map[string]any); ok && o["fluboxPrefer6"] != nil {
 			hasPrefer = true
 			break
 		}
 	}
 	routing := jsonx.Map(cfg, "routing")
-	if !hasPrefer && cfg["xrayctlPreviousStrategy"] == nil {
+	if !hasPrefer && cfg["fluboxPreviousStrategy"] == nil {
 		for _, raw := range jsonx.Slice(routing, "rules") {
-			if r, ok := raw.(map[string]any); ok && strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-v6:") {
+			if r, ok := raw.(map[string]any); ok && strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-v6:") {
 				hasPrefer = true
 				break
 			}
@@ -264,15 +264,15 @@ func SyncPrefer6(cfg map[string]any) error {
 			rebuilt = append(rebuilt, raw)
 			continue
 		}
-		if strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-v6:") {
+		if strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-v6:") {
 			continue
 		}
 		outObj := outs[jsonx.String(r, "outboundTag")]
-		sixTag := jsonx.String(outObj, "xrayctlPrefer6")
+		sixTag := jsonx.String(outObj, "fluboxPrefer6")
 		rt := jsonx.String(r, "ruleTag")
 		preferTarget := len(jsonx.Slice(r, "domain")) > 0 ||
-			strings.HasPrefix(rt, "xrayctl-outbound:") ||
-			strings.HasPrefix(rt, "xrayctl-user-outbound:")
+			strings.HasPrefix(rt, "flubox-outbound:") ||
+			strings.HasPrefix(rt, "flubox-user-outbound:")
 		if sixTag != "" && preferTarget {
 			sixObj := outs[sixTag]
 			if sixObj == nil || jsonx.String(sixObj, "protocol") != "freedom" || !strings.Contains(jsonx.String(sixObj, "sendThrough"), ":") {
@@ -280,7 +280,7 @@ func SyncPrefer6(cfg map[string]any) error {
 			}
 			v6Rule := jsonx.Clone(r)
 			delete(v6Rule, "template")
-			v6Rule["ruleTag"] = "xrayctl-v6:" + jsonx.String(r, "ruleTag")
+			v6Rule["ruleTag"] = "flubox-v6:" + jsonx.String(r, "ruleTag")
 			v6Rule["ip"] = []any{"::/0"}
 			v6Rule["outboundTag"] = sixTag
 			rebuilt = append(rebuilt, v6Rule, r)
@@ -295,11 +295,11 @@ func SyncPrefer6(cfg map[string]any) error {
 	routing["rules"] = rebuilt
 
 	if derivedCount > 0 {
-		if _, hasPrev := cfg["xrayctlPreviousStrategy"]; !hasPrev {
-			cfg["xrayctlPreviousStrategy"] = routing["domainStrategy"]
+		if _, hasPrev := cfg["fluboxPreviousStrategy"]; !hasPrev {
+			cfg["fluboxPreviousStrategy"] = routing["domainStrategy"]
 		}
 		routing["domainStrategy"] = "IPOnDemand"
-	} else if prev, hasPrev := cfg["xrayctlPreviousStrategy"]; hasPrev {
+	} else if prev, hasPrev := cfg["fluboxPreviousStrategy"]; hasPrev {
 		if jsonx.String(routing, "domainStrategy") == "IPOnDemand" {
 			if prev == nil {
 				delete(routing, "domainStrategy")
@@ -307,14 +307,14 @@ func SyncPrefer6(cfg map[string]any) error {
 				routing["domainStrategy"] = prev
 			}
 		}
-		delete(cfg, "xrayctlPreviousStrategy")
+		delete(cfg, "fluboxPreviousStrategy")
 	}
 	return nil
 }
 
 // InboundDefault returns the configured default outbound for inboundTag.
 func InboundDefault(cfg map[string]any, inboundTag string) string {
-	wantRule := "xrayctl-outbound:" + inboundTag
+	wantRule := "flubox-outbound:" + inboundTag
 	for _, raw := range jsonx.Slice(jsonx.Map(cfg, "routing"), "rules") {
 		r, ok := raw.(map[string]any)
 		if !ok {
@@ -437,7 +437,7 @@ func (m *Manager) ListInboundOutboundStatus() error {
 				continue
 			}
 			inbTags := jsonx.StringSlice(r, "inboundTag")
-			if len(inbTags) == 1 && inbTags[0] == tag && strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-domain:") {
+			if len(inbTags) == 1 && inbTags[0] == tag && strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-domain:") {
 				pubCount++
 			}
 		}
@@ -702,7 +702,7 @@ func (m *Manager) AssignOutbound(inboundTag, outboundRef string) error {
 			return fmt.Errorf("找不到出站：%s", outboundRef)
 		}
 	}
-	ruleTag := "xrayctl-outbound:" + inboundTag
+	ruleTag := "flubox-outbound:" + inboundTag
 	if err := checkInboundDefaultScope(cfg, inboundTag, ruleTag); err != nil {
 		return err
 	}
@@ -769,7 +769,7 @@ func (m *Manager) RemoveInboundDefaultOutbound(inboundTag string) error {
 	if _, inb := jsonx.FindInbound(cfg, inboundTag); inb == nil {
 		return fmt.Errorf("找不到入站：%s", inboundTag)
 	}
-	ruleTag := "xrayctl-outbound:" + inboundTag
+	ruleTag := "flubox-outbound:" + inboundTag
 	if err := checkInboundDefaultScope(cfg, inboundTag, ruleTag); err != nil {
 		return err
 	}
@@ -853,13 +853,13 @@ func (m *Manager) Delete(tag string) error {
 		}
 		rt := jsonx.String(r, "ruleTag")
 		switch {
-		case strings.HasPrefix(rt, "xrayctl-outbound:"):
+		case strings.HasPrefix(rt, "flubox-outbound:"):
 			defRefs++
-		case strings.HasPrefix(rt, "xrayctl-domain:"):
+		case strings.HasPrefix(rt, "flubox-domain:"):
 			domRefs++
-		case strings.HasPrefix(rt, "xrayctl-user-outbound:"):
+		case strings.HasPrefix(rt, "flubox-user-outbound:"):
 			uDefRefs++
-		case strings.HasPrefix(rt, "xrayctl-user-domain:"):
+		case strings.HasPrefix(rt, "flubox-user-domain:"):
 			uDomRefs++
 		default:
 			customRefs++
@@ -883,7 +883,7 @@ func (m *Manager) Delete(tag string) error {
 		if !ok {
 			continue
 		}
-		if o["xrayctlPrefer6"] != nil && jsonx.String(jsonx.MapAt(o, "streamSettings", "sockopt"), "dialerProxy") == tag {
+		if o["fluboxPrefer6"] != nil && jsonx.String(jsonx.MapAt(o, "streamSettings", "sockopt"), "dialerProxy") == tag {
 			wrapperSet[jsonx.String(o, "tag")] = true
 		}
 	}
@@ -907,7 +907,7 @@ func (m *Manager) Delete(tag string) error {
 	}
 	for _, raw := range jsonx.Slice(cfg, "outbounds") {
 		o, ok := raw.(map[string]any)
-		if !ok || jsonx.String(o, "tag") == tag || o["xrayctlPrefer6"] != nil {
+		if !ok || jsonx.String(o, "tag") == tag || o["fluboxPrefer6"] != nil {
 			continue
 		}
 		if jsonx.String(jsonx.Map(o, "proxySettings"), "tag") == tag ||

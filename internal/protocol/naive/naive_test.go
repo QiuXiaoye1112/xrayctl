@@ -11,7 +11,7 @@ import (
 	"testing"
 	"testing/iotest"
 
-	"github.com/nulleaf/xrayctl/internal/protocol"
+	"github.com/nulleaf/flubox/internal/protocol"
 )
 
 func TestPaddingNegotiation(t *testing.T) {
@@ -76,7 +76,7 @@ func TestTruncatedPaddingDoesNotForwardPayload(t *testing.T) {
 func TestShare(t *testing.T) {
 	const name = "测试用户"
 	const password = "a+b:@ /?"
-	in := Build("node", "::", 443, 10342, "cert", "key", "any.test", object{"xrayctlLabel": name, "email": "internal", "auth": password, "id": protocol.GenerateUUID("")})
+	in := Build("node", "::", 443, 10342, "cert", "key", "any.test", object{"fluboxLabel": name, "email": "internal", "auth": password, "id": protocol.GenerateUUID("")})
 	_, _, links, err := NewProtocol().ShareLinks(&protocol.ShareContext{Inbound: in, Tag: "node", Filter: name, URIHost: "any.test", SharePort: 443})
 	if err != nil || len(links) != 1 {
 		t.Fatal(err)

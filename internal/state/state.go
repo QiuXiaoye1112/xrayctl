@@ -13,15 +13,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
-// Store manages config.json, xrayctl.meta.json (schema 4), transactions, and backups.
+// Store manages config.json, flubox.meta.json (schema 4), transactions, and backups.
 type Store struct {
 	Preview   bool
 	Paths     *config.Paths
@@ -101,7 +101,7 @@ func (s *Store) WriteMetaAtomic(meta map[string]any) error {
 	return jsonx.WriteObjectAtomic(s.Paths.MetaFile, meta, 0o600)
 }
 
-// InitMetaBase ensures xrayctl.meta.json exists with schema >= 4 and required keys
+// InitMetaBase ensures flubox.meta.json exists with schema >= 4 and required keys
 // without rewriting an already-valid file.
 func (s *Store) InitMetaBase() error {
 	if err := platform.MakeRuntimeDir(filepath.Dir(s.Paths.MetaFile), 0o750); err != nil {
@@ -313,7 +313,7 @@ func (s *Store) cleanupLegacyCertbotSymlinkV1() error {
 			expected := filepath.Join(s.Paths.CertbotVenv, "bin", "certbot")
 			if target == expected {
 				_ = os.Remove(globalCertbot)
-				s.Term.Info("已清理旧版 xrayctl Certbot 全局软链接。")
+				s.Term.Info("已清理旧版 flubox Certbot 全局软链接。")
 			}
 		}
 	}
@@ -620,7 +620,7 @@ func (s *Store) ResolveUserTemplateBindings(cfg, meta map[string]any) map[string
 					users = append(users, userEntry{
 						inbound: tag,
 						id:      jsonx.String(c, "email"),
-						name:    jsonx.String(c, "xrayctlLabel"),
+						name:    jsonx.String(c, "fluboxLabel"),
 					})
 				}
 			}
@@ -668,7 +668,7 @@ func (s *Store) ResolveUserTemplateBindings(cfg, meta map[string]any) map[string
 				if len(inbTags) != 1 || inbTags[0] != bInb || jsonx.String(r, "template") != bTpl {
 					continue
 				}
-				if !strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-user-domain:") {
+				if !strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-user-domain:") {
 					continue
 				}
 				userTerms := jsonx.StringSlice(r, "user")
@@ -687,7 +687,7 @@ func (s *Store) ResolveUserTemplateBindings(cfg, meta map[string]any) map[string
 			}
 			matches := map[string]bool{}
 			for _, u := range users {
-				if u.inbound != bInb || !strings.HasPrefix(u.id, "xrayctl-user-") {
+				if u.inbound != bInb || !strings.HasPrefix(u.id, "flubox-user-") {
 					continue
 				}
 				if u.name == bUser || termSet[u.id] {
@@ -720,7 +720,7 @@ func (s *Store) TempJSONFile() (string, error) {
 	if err := os.MkdirAll(s.Paths.TmpDir, 0o755); err != nil {
 		return "", err
 	}
-	f, err := os.CreateTemp(s.Paths.TmpDir, "xrayctl.*.json")
+	f, err := os.CreateTemp(s.Paths.TmpDir, "flubox.*.json")
 	if err != nil {
 		return "", err
 	}

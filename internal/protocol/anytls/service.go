@@ -3,8 +3,8 @@ package anytls
 import (
 	"context"
 
-	"github.com/nulleaf/xrayctl/internal/protocol/frontend"
-	"github.com/nulleaf/xrayctl/internal/state"
+	"github.com/nulleaf/flubox/internal/protocol/frontend"
+	"github.com/nulleaf/flubox/internal/state"
 )
 
 func NewManager(store *state.Store) *frontend.Manager {

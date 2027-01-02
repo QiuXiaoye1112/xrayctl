@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/protocol/anytls"
-	"github.com/nulleaf/xrayctl/internal/protocol/naive"
-	"github.com/nulleaf/xrayctl/internal/protocol/tsubasa"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/protocol/anytls"
+	"github.com/nulleaf/flubox/internal/protocol/naive"
+	"github.com/nulleaf/flubox/internal/protocol/tsubasa"
 )
 
 func TestAnyTLSAndHopping(t *testing.T) {
@@ -86,7 +86,7 @@ func testFrontendClientLifecycle(t *testing.T, scheme string) {
 	check(err)
 	check(a.Store.CommitInboundSet(cfg, "node", "example.test", nil))
 	unit := func(tag string) bool {
-		_, e := os.Stat(filepath.Join(a.Paths.SystemdUnitDir, "xrayctl-"+scheme+"-"+tag+".service"))
+		_, e := os.Stat(filepath.Join(a.Paths.SystemdUnitDir, "flubox-"+scheme+"-"+tag+".service"))
 		return e == nil
 	}
 	if !unit("node") {

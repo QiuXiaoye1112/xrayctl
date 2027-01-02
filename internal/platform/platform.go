@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/config"
+	"github.com/nulleaf/flubox/internal/config"
 )
 
 // InitSystem identifies the Linux init system.
@@ -388,7 +388,7 @@ func (m *Manager) ServiceLogs(name string, lines int) (string, error) {
 		errLog := filepath.Join(m.Paths.LogDir, "openrc-error.log")
 		outLog := filepath.Join(m.Paths.LogDir, "openrc.log")
 		if name != m.Paths.ServiceName {
-			short := strings.TrimPrefix(name, "xrayctl-")
+			short := strings.TrimPrefix(name, "flubox-")
 			errLog = filepath.Join(m.Paths.LogDir, short+"-error.log")
 			outLog = filepath.Join(m.Paths.LogDir, short+".log")
 		}

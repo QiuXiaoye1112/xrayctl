@@ -15,13 +15,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 // Manager handles TLS certificates, native Go X.509 parsing, Certbot venv,
@@ -129,7 +129,7 @@ func IdentifierForSubject(subject string) string {
 	return "ip4-" + h
 }
 
-// IsCertbotVenv reports whether the isolated xrayctl Certbot venv looks intact.
+// IsCertbotVenv reports whether the isolated flubox Certbot venv looks intact.
 func (m *Manager) IsCertbotVenv() bool {
 	for _, rel := range []string{"bin/python", "bin/certbot", "bin/pip"} {
 		p := filepath.Join(m.Paths.CertbotVenv, rel)
@@ -791,8 +791,8 @@ func (m *Manager) SetupRenewalTimer() error {
 	case platform.InitSystemd:
 		svcPath := m.Paths.CertRenewSystemdService()
 		timerPath := m.Paths.CertRenewSystemdTimer()
-		svc := fmt.Sprintf("[Unit]\nDescription=Renew xrayctl Let's Encrypt certificates\n\n[Service]\nType=oneshot\nExecStart=%s cert renew-auto\n", m.Paths.QuickCommand)
-		const timer = "[Unit]\nDescription=Check xrayctl certificates every six hours\n\n[Timer]\nOnCalendar=*-*-* 00,06,12,18:00:00\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n"
+		svc := fmt.Sprintf("[Unit]\nDescription=Renew flubox Let's Encrypt certificates\n\n[Service]\nType=oneshot\nExecStart=%s cert renew-auto\n", m.Paths.QuickCommand)
+		const timer = "[Unit]\nDescription=Check flubox certificates every six hours\n\n[Timer]\nOnCalendar=*-*-* 00,06,12,18:00:00\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n"
 		if err := jsonx.WriteFileAtomic(svcPath, []byte(svc), 0o644, -1, -1); err != nil {
 			return err
 		}
@@ -1089,7 +1089,7 @@ func (m *Manager) Delete(id string, assumeYes bool) error {
 		return errors.New("证书标识无效。")
 	}
 	if !m.Store.MetaCertExists(id) {
-		m.Term.Warn("该证书不在 xrayctl 托管列表中，不予删除。")
+		m.Term.Warn("该证书不在 flubox 托管列表中，不予删除。")
 		return nil
 	}
 	if users := m.InboundUsers(id); len(users) > 0 {

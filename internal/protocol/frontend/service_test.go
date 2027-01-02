@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/state"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/state"
 )
 
 type runner struct {
@@ -24,7 +24,7 @@ func (r *runner) LookPath(s string) (string, error) { return s, nil }
 func (r *runner) Run(_ context.Context, cmd string, args ...string) (platform.CmdResult, error) {
 	line := cmd + " " + strings.Join(args, " ")
 	r.commands = append(r.commands, line)
-	if r.fail && strings.Contains(line, "restart xrayctl-") {
+	if r.fail && strings.Contains(line, "restart flubox-") {
 		r.fail = false
 		return platform.CmdResult{}, errors.New("start failed")
 	}
@@ -36,7 +36,7 @@ func TestServiceLifecycle(t *testing.T) {
 		for _, init := range []string{"systemd", "openrc"} {
 			t.Run(id+"/"+init, func(t *testing.T) {
 				r := &runner{}
-				paths := &config.Paths{SystemdUnitDir: t.TempDir(), OpenRCInitDir: t.TempDir(), PlatformOverride: init, QuickCommand: "/usr/local/sbin/xrayctl", RuntimeUser: "xray", RuntimeGroup: "xrayctl", SystemdUnit: "xray.service", ServiceName: "xray"}
+				paths := &config.Paths{SystemdUnitDir: t.TempDir(), OpenRCInitDir: t.TempDir(), PlatformOverride: init, QuickCommand: "/usr/local/sbin/flubox", RuntimeUser: "xray", RuntimeGroup: "flubox", SystemdUnit: "xray.service", ServiceName: "xray"}
 				m := &Manager{ID: id, Title: title, Store: &state.Store{Paths: paths, Platform: platform.New(paths, r)}}
 				cfg := object{"inbounds": []any{object{"tag": "node", "backendPort": 17890, "protocol": id, "settings": object{"clients": []any{object{"id": "internal-id"}}}}}}
 				tx := &extension.TxContext{CandidateCfg: cfg, OldActive: true, Scratch: object{}}

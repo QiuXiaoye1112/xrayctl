@@ -7,11 +7,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 func (m *Manager) userModel(inb map[string]any) protocol.UserModel {
@@ -79,7 +79,7 @@ func (m *Manager) listClients(tag string, withHeading bool) error {
 		for _, item := range m.Protocols.ClientList(inb) {
 			if c, ok := item.(map[string]any); ok {
 				rows = append(rows, struct{ label, cred string }{
-					label: jsonx.StringOr(c, "xrayctlLabel", jsonx.StringOr(c, "email", "-")),
+					label: jsonx.StringOr(c, "fluboxLabel", jsonx.StringOr(c, "email", "-")),
 					cred:  jsonx.String(c, caps.CredentialField),
 				})
 			}
@@ -129,7 +129,7 @@ func (m *Manager) SelectClient(tag string) (string, error) {
 	} else {
 		for _, item := range m.Protocols.ClientList(inb) {
 			if c, ok := item.(map[string]any); ok {
-				if lbl := jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email")); lbl != "" {
+				if lbl := jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email")); lbl != "" {
 					labels = append(labels, lbl)
 				}
 			}
@@ -172,7 +172,7 @@ func (m *Manager) ClientLabelExists(tag, label string) bool {
 		return false
 	}
 	for _, item := range m.Protocols.ClientList(inb) {
-		if c, ok := item.(map[string]any); ok && jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email")) == label {
+		if c, ok := item.(map[string]any); ok && jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email")) == label {
 			return true
 		}
 	}
@@ -408,7 +408,7 @@ func (m *Manager) DeleteClient(tag, label string, assumeYes bool) error {
 				kept = append(kept, item)
 				continue
 			}
-			if jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email")) == label {
+			if jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email")) == label {
 				found = true
 				managedID = jsonx.String(c, "email")
 				continue
@@ -453,7 +453,7 @@ func (m *Manager) DeleteClient(tag, label string, assumeYes bool) error {
 func (m *Manager) RotateClientCredential(tag, label string, assumeYes bool) error {
 	if !m.Term.IsTTY && (tag == "" || label == "" || !assumeYes) {
 		if tag == "" || label == "" {
-			return errors.New("非交互模式必须指定入站和用户：xrayctl client rotate <入站> <用户> --yes")
+			return errors.New("非交互模式必须指定入站和用户：flubox client rotate <入站> <用户> --yes")
 		}
 		return errors.New("非交互凭据轮换必须显式添加 --yes；未修改任何凭据。")
 	}
@@ -608,11 +608,11 @@ func (m *Manager) RenameClient(tag, oldLabel, newLabel string) error {
 			if !ok {
 				continue
 			}
-			if jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email")) == oldLabel {
+			if jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email")) == oldLabel {
 				found = true
 				oldID = jsonx.String(c, "email")
-				if _, hasLabel := c["xrayctlLabel"]; hasLabel && c["xrayctlLabel"] != nil {
-					c["xrayctlLabel"] = newLabel
+				if _, hasLabel := c["fluboxLabel"]; hasLabel && c["fluboxLabel"] != nil {
+					c["fluboxLabel"] = newLabel
 					newID = oldID
 				} else {
 					c["email"] = newLabel
@@ -681,10 +681,10 @@ func removeUserFromRules(cfg map[string]any, inboundTag, userID string) {
 			continue
 		}
 		rt := jsonx.String(r, "ruleTag")
-		if isUserRule(r, "xrayctl-user-limit:", inboundTag, userID) {
+		if isUserRule(r, "flubox-user-limit:", inboundTag, userID) {
 			continue
 		}
-		if isUserRule(r, "xrayctl-user-outbound:", inboundTag, userID) || isUserRule(r, "xrayctl-user-domain:", inboundTag, userID) {
+		if isUserRule(r, "flubox-user-outbound:", inboundTag, userID) || isUserRule(r, "flubox-user-domain:", inboundTag, userID) {
 			if replaceUserTerm(r, userID, "") {
 				kept = append(kept, r)
 			}
@@ -704,16 +704,16 @@ func renameUserInRules(cfg map[string]any, inboundTag, oldID, newID string, isAc
 		if !ok {
 			continue
 		}
-		if isAccount && isUserRule(r, "xrayctl-user-limit:", inboundTag, oldID) {
+		if isAccount && isUserRule(r, "flubox-user-limit:", inboundTag, oldID) {
 			if scoped {
-				r["ruleTag"] = "xrayctl-user-limit:xctl:" + base64.StdEncoding.EncodeToString([]byte(inboundTag)) + ":" + base64.StdEncoding.EncodeToString([]byte(newID))
+				r["ruleTag"] = "flubox-user-limit:xctl:" + base64.StdEncoding.EncodeToString([]byte(inboundTag)) + ":" + base64.StdEncoding.EncodeToString([]byte(newID))
 			} else {
-				r["ruleTag"] = "xrayctl-user-limit:" + newID
+				r["ruleTag"] = "flubox-user-limit:" + newID
 			}
 			r["user"] = []any{newID}
 			continue
 		}
-		if isUserRule(r, "xrayctl-user-outbound:", inboundTag, oldID) || isUserRule(r, "xrayctl-user-domain:", inboundTag, oldID) {
+		if isUserRule(r, "flubox-user-outbound:", inboundTag, oldID) || isUserRule(r, "flubox-user-domain:", inboundTag, oldID) {
 			replaceUserTerm(r, oldID, newID)
 		}
 	}

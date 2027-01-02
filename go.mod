@@ -1,4 +1,4 @@
-module github.com/nulleaf/xrayctl
+module github.com/nulleaf/flubox
 
 go 1.24.0
 

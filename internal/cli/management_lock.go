@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/platform"
+	"github.com/nulleaf/flubox/internal/platform"
 )
 
 // Acquire before reading the candidate's base, always before the traffic lock.

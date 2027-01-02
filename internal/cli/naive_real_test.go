@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/protocol/naive"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/protocol/naive"
 )
 
 func naiveProbes(t *testing.T, a *App, in map[string]any, cert string, srv *httptest.Server, payload []byte, check func(error)) trafficProbes {
@@ -58,7 +58,7 @@ func naiveProbes(t *testing.T, a *App, in map[string]any, cert string, srv *http
 		if first {
 			testNaiveHTTP1(t, roots, port, srv.Listener.Addr().String())
 		}
-		if bin := os.Getenv("XRAYCTL_NAIVE_BIN"); first && bin != "" {
+		if bin := os.Getenv("FLUBOX_NAIVE_BIN"); first && bin != "" {
 			testNaiveClient(t, bin, cert, port, srv.URL, payload)
 		}
 		first = false

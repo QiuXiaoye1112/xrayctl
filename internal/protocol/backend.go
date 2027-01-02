@@ -3,7 +3,7 @@ package protocol
 import (
 	"fmt"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/jsonx"
 )
 
 // LocalBackend maps a managed frontend to a native Xray inbound. The user
@@ -18,7 +18,7 @@ func (r *Registry) MarshalConfig(cfg map[string]any) ([]byte, error) {
 	var copyCfg map[string]any
 	for i, raw := range jsonx.Slice(cfg, "inbounds") {
 		in, _ := raw.(map[string]any)
-		if _, exists := in["xrayctlFrontend"]; exists {
+		if _, exists := in["fluboxFrontend"]; exists {
 			return nil, fmt.Errorf("配置包含未解码的前端：%s", jsonx.String(in, "tag"))
 		}
 		p, _ := r.Get(jsonx.String(in, "protocol"))
@@ -44,10 +44,10 @@ func (r *Registry) MarshalConfig(cfg map[string]any) ([]byte, error) {
 func (r *Registry) DecodeConfig(cfg map[string]any) error {
 	for _, raw := range jsonx.Slice(cfg, "inbounds") {
 		in, _ := raw.(map[string]any)
-		if _, exists := in["xrayctlFrontend"]; !exists {
+		if _, exists := in["fluboxFrontend"]; !exists {
 			continue
 		}
-		p, _ := r.Get(jsonx.String(jsonx.Map(in, "xrayctlFrontend"), "protocol"))
+		p, _ := r.Get(jsonx.String(jsonx.Map(in, "fluboxFrontend"), "protocol"))
 		backend, ok := p.(LocalBackend)
 		if !ok {
 			return fmt.Errorf("不支持的入站前端：%s", jsonx.String(in, "tag"))

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
 )
 
 func TestManagedTLSWizard(t *testing.T) {
@@ -40,7 +40,7 @@ func TestManagedTLSWizard(t *testing.T) {
 			app.Paths.LogDir = t.TempDir()
 			if tc.protocol == "anytls" || isNaive {
 				app.Paths.SystemdUnitDir = t.TempDir()
-				app.Paths.QuickCommand = "/usr/local/sbin/xrayctl"
+				app.Paths.QuickCommand = "/usr/local/sbin/flubox"
 				app.Store.Platform = platform.New(app.Paths, stubRunner{})
 			}
 			check := func(err error) {
@@ -84,7 +84,7 @@ func TestManagedTLSWizard(t *testing.T) {
 			app.Store.IsServiceActive = nil
 			app.Store.SetupRuntimeAccess = nil
 			app.Store.RestartService = nil
-			if bin := os.Getenv("XRAYCTL_REAL_XRAY_BIN"); bin != "" {
+			if bin := os.Getenv("FLUBOX_REAL_XRAY_BIN"); bin != "" {
 				app.Paths.XrayBin = bin
 			}
 			if tc.protocol == "hysteria2-hopping" {

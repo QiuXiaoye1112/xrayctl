@@ -16,14 +16,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol/builtin"
-	"github.com/nulleaf/xrayctl/internal/protocol/hysteria2"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol/builtin"
+	"github.com/nulleaf/flubox/internal/protocol/hysteria2"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 func genSelfSignedPair(t *testing.T, dir, cn string) (string, string) {
@@ -61,7 +61,7 @@ func TestCertParsingImportAndTLSUpdate(t *testing.T) {
 	cfgDir := filepath.Join(dir, "etc")
 	paths := &config.Paths{
 		ConfigDir: cfgDir, ConfigFile: filepath.Join(cfgDir, "config.json"),
-		MetaFile: filepath.Join(cfgDir, "xrayctl.meta.json"), CertDir: filepath.Join(cfgDir, "certs"),
+		MetaFile: filepath.Join(cfgDir, "flubox.meta.json"), CertDir: filepath.Join(cfgDir, "certs"),
 		LockFile: filepath.Join(dir, "lock"), LogDir: filepath.Join(dir, "log"), TmpDir: dir, XrayBin: filepath.Join(dir, "no-xray"),
 		ServiceName: "xray", PlatformOverride: "systemd", Testing: true,
 	}

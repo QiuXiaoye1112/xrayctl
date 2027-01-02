@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/platform"
+	"github.com/nulleaf/flubox/internal/platform"
 )
 
 type renewalRunner struct {
@@ -32,7 +32,7 @@ func renewalApp(t *testing.T, auto bool) (*App, *renewalRunner) {
 	a, _, _ := newTestApp(t)
 	p := a.Paths
 	p.SystemdUnitDir = p.TmpDir
-	p.QuickCommand = filepath.Join(p.TmpDir, "xrayctl")
+	p.QuickCommand = filepath.Join(p.TmpDir, "flubox")
 	p.QuickSymlink = filepath.Join(p.TmpDir, "link")
 	r := &renewalRunner{}
 	a.Platform.Runner = r
@@ -61,7 +61,7 @@ func TestUpdateRenewalTimer(t *testing.T) {
 		if err != nil || !strings.Contains(string(svc), "ExecStart="+a.Paths.QuickCommand+" cert renew-auto\n") {
 			t.Fatalf("service: %s %v", svc, err)
 		}
-		if !strings.Contains(strings.Join(r.calls, "\n"), "systemctl daemon-reload\nsystemctl enable xrayctl-certbot-renew.timer\nsystemctl restart xrayctl-certbot-renew.timer") {
+		if !strings.Contains(strings.Join(r.calls, "\n"), "systemctl daemon-reload\nsystemctl enable flubox-certbot-renew.timer\nsystemctl restart flubox-certbot-renew.timer") {
 			t.Fatal(r.calls)
 		}
 	}
@@ -72,7 +72,7 @@ func TestRenewalUpdateSkipsDisabledAndReportsFailures(t *testing.T) {
 	if err := a.Cert.SyncRenewalTimer(); err != nil || len(r.calls) != 0 {
 		t.Fatal(err, r.calls)
 	}
-	for _, cmd := range []string{"systemctl daemon-reload", "systemctl enable xrayctl-certbot-renew.timer", "systemctl restart xrayctl-certbot-renew.timer"} {
+	for _, cmd := range []string{"systemctl daemon-reload", "systemctl enable flubox-certbot-renew.timer", "systemctl restart flubox-certbot-renew.timer"} {
 		a, r := renewalApp(t, true)
 		r.fail = cmd
 		if err := a.Service.UpdateScriptResources(); err == nil || !strings.Contains(err.Error(), "simulated failure") {
@@ -85,8 +85,8 @@ func TestOpenRCRenewalMigration(t *testing.T) {
 	a, _ := renewalApp(t, true)
 	p := a.Paths
 	p.PlatformOverride = "openrc"
-	p.CertRenewHook = filepath.Join(p.TmpDir, "hourly", "xrayctl-certbot-renew")
-	old := filepath.Join(p.TmpDir, "daily", "xrayctl-certbot-renew")
+	p.CertRenewHook = filepath.Join(p.TmpDir, "hourly", "flubox-certbot-renew")
+	old := filepath.Join(p.TmpDir, "daily", "flubox-certbot-renew")
 	if err := os.MkdirAll(filepath.Dir(old), 0755); err != nil {
 		t.Fatal(err)
 	}

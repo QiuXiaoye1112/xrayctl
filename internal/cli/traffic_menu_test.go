@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	httpproto "github.com/nulleaf/xrayctl/internal/protocol/http"
-	"github.com/nulleaf/xrayctl/internal/traffic"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	httpproto "github.com/nulleaf/flubox/internal/protocol/http"
+	"github.com/nulleaf/flubox/internal/traffic"
 )
 
 func TestTrafficMenuResetSchedules(t *testing.T) {
@@ -21,7 +21,7 @@ func TestTrafficMenuResetSchedules(t *testing.T) {
 	accounts := append(jsonx.Slice(settings, "accounts"), map[string]any{"user": "bob", "pass": "pass"})
 	settings["accounts"] = accounts
 	settings["users"] = accounts
-	cfg := map[string]any{"inbounds": []any{in}, "outbounds": []any{}, "xrayctlUserStats": map[string]any{"enabled": true}}
+	cfg := map[string]any{"inbounds": []any{in}, "outbounds": []any{}, "fluboxUserStats": map[string]any{"enabled": true}}
 	if err := a.Store.WriteConfigAtomic(cfg); err != nil {
 		t.Fatal(err)
 	}

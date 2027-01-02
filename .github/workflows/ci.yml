@@ -35,7 +35,8 @@ jobs:
           chmod 755 "$RUNNER_TEMP/xray-scoped"
       - name: Test accounting with the pinned scoped core
         run: |
-          export XRAYCTL_REAL_XRAY_BIN="$RUNNER_TEMP/xray-scoped"
+          export FLUBOX_REAL_XRAY_BIN="$RUNNER_TEMP/xray-scoped"
+          go test -count=1 -run TestVerifiedReleaseCore -v ./internal/service
           set -o pipefail
           go test -race -count=1 -run '^TestReal' -v ./internal/cli | tee "$RUNNER_TEMP/real-tests.log"
           grep -q '^--- PASS: TestRealProtocolTraffic ' "$RUNNER_TEMP/real-tests.log"
@@ -43,13 +44,13 @@ jobs:
             echo "::error::Real traffic checks must not be skipped"
             exit 1
           fi
-          python3 tests/integration/test_local_fallback.py "$XRAYCTL_REAL_XRAY_BIN" tests/fixtures/local-fallback.json
+          python3 tests/integration/test_local_fallback.py "$FLUBOX_REAL_XRAY_BIN" tests/fixtures/local-fallback.json
       - name: Check Linux AMD64 binary
         run: |
-          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/xrayctl-amd64 ./cmd/xrayctl
-          /tmp/xrayctl-amd64 version | diff -u tests/fixtures/cli/version.txt -
-          /tmp/xrayctl-amd64 help | diff -u tests/fixtures/cli/help.txt -
-          rm -f /tmp/xrayctl-amd64
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o /tmp/flubox-amd64 ./cmd/flubox
+          /tmp/flubox-amd64 version | diff -u tests/fixtures/cli/version.txt -
+          /tmp/flubox-amd64 help | diff -u tests/fixtures/cli/help.txt -
+          rm -f /tmp/flubox-amd64
       - name: Check installer and build script syntax
         run: |
           bash -n install.sh

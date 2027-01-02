@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/protocol"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/protocol"
 )
 
 type hysteriaProtocol struct{ protocol.BaseProtocol }
@@ -158,7 +158,7 @@ func hy2AuthExists(inbound map[string]any, auth, exceptLabel string) bool {
 			continue
 		}
 		if jsonx.String(c, "auth") == auth {
-			if exceptLabel == "" || jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email")) != exceptLabel {
+			if exceptLabel == "" || jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email")) != exceptLabel {
 				return true
 			}
 		}
@@ -304,7 +304,7 @@ func (hysteriaProtocol) RotateCredential(ctx *protocol.ClientContext) (string, f
 			if !ok {
 				continue
 			}
-			if jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email")) == label {
+			if jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email")) == label {
 				c["auth"] = val
 			}
 		}
@@ -351,7 +351,7 @@ func (hysteriaProtocol) ShareLinks(ctx *protocol.ShareContext) (bool, string, []
 		if !ok {
 			continue
 		}
-		label := jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email"))
+		label := jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email"))
 		if ctx.Filter != "" && label != ctx.Filter {
 			continue
 		}

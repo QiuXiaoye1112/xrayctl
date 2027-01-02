@@ -32,7 +32,7 @@ func TestWebsiteIsolation(t *testing.T) {
 		if r.Header.Get("Proxy-Authorization") != "" || r.Header.Get("X-Forwarded-For") == "spoof" {
 			t.Error("leaked proxy credentials or spoofed IP")
 		}
-		if via := r.Header.Get("Via"); strings.Contains(via, "xrayctl") || via == "" {
+		if via := r.Header.Get("Via"); strings.Contains(via, "flubox") || via == "" {
 			t.Errorf("unexpected Via header: %q", via)
 		}
 		w.Header().Set("Server", customServer)

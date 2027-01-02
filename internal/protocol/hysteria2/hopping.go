@@ -11,21 +11,21 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 const (
 	defaultHopRange    = "30000-50000"
-	nftTableName       = "xrayctl_hy2_hop"
-	iptablesChainName  = "XRAYCTL_HY2_HOP"
-	restoreServiceName = "xrayctl-hy2-hop-restore"
+	nftTableName       = "flubox_hy2_hop"
+	iptablesChainName  = "FLUBOX_HY2_HOP"
+	restoreServiceName = "flubox-hy2-hop-restore"
 )
 
 // HopEntry represents one enabled port-hopping NAT forwarding rule.
@@ -331,7 +331,7 @@ func BuildNftBatch(rows []HopEntry, deleteExisting bool) (string, error) {
 	return b.String(), nil
 }
 
-// ClearRules removes nftables and iptables NAT rules managed by xrayctl.
+// ClearRules removes nftables and iptables NAT rules managed by flubox.
 func (m *Manager) ClearRules() error {
 	if m.Platform.CommandExists("nft") {
 		if _, err := m.Platform.Run("nft", "list", "table", "inet", nftTableName); err == nil {
@@ -506,7 +506,7 @@ func (m *Manager) bootServiceEnsure() error {
 			return err
 		}
 		unit := fmt.Sprintf(`[Unit]
-Description=Restore xrayctl Hysteria2 port hopping NAT rules
+Description=Restore flubox Hysteria2 port hopping NAT rules
 After=network-online.target
 Wants=network-online.target
 
@@ -530,7 +530,7 @@ WantedBy=multi-user.target
 		}
 		rc := fmt.Sprintf(`#!/sbin/openrc-run
 name="%s"
-description="Restore xrayctl Hysteria2 port hopping NAT rules"
+description="Restore flubox Hysteria2 port hopping NAT rules"
 depend() { need net; }
 start() { "%s" internal-hy2-hop-restore; }
 `, restoreServiceName, m.Paths.QuickCommand)

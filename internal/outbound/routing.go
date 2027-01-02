@@ -8,11 +8,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 // TemplateSummary describes a domain template's rule counts.
@@ -211,25 +211,25 @@ func (m *Manager) UserRulesSafe(cfg map[string]any, inboundTag string) error {
 		isBlockedDefault := jsonx.String(r, "outboundTag") == "blocked" &&
 			(sliceEq(jsonx.StringSlice(r, "ip"), []string{"geoip:private"}) ||
 				sliceEq(jsonx.StringSlice(r, "protocol"), []string{"bittorrent"}))
-		knownManaged := (singleThis && (strings.HasPrefix(tag, "xrayctl-user-limit:") ||
-			strings.HasPrefix(tag, "xrayctl-user-outbound:") ||
-			strings.HasPrefix(tag, "xrayctl-user-domain:") ||
-			strings.HasPrefix(tag, "xrayctl-domain:") ||
-			strings.HasPrefix(tag, "xrayctl-v6:") ||
-			tag == "xrayctl-outbound:"+inboundTag)) ||
-			strings.HasPrefix(tag, "xrayctl-security:") ||
+		knownManaged := (singleThis && (strings.HasPrefix(tag, "flubox-user-limit:") ||
+			strings.HasPrefix(tag, "flubox-user-outbound:") ||
+			strings.HasPrefix(tag, "flubox-user-domain:") ||
+			strings.HasPrefix(tag, "flubox-domain:") ||
+			strings.HasPrefix(tag, "flubox-v6:") ||
+			tag == "flubox-outbound:"+inboundTag)) ||
+			strings.HasPrefix(tag, "flubox-security:") ||
 			isBlockedDefault
 		if !knownManaged && scoped {
 			return errors.New("该入站存在无法安全调整的自定义路由或托管规则顺序；为保留现有语义，拒绝修改用户路由。")
 		}
-		if singleThis && strings.HasPrefix(tag, "xrayctl-domain:") {
+		if singleThis && strings.HasPrefix(tag, "flubox-domain:") {
 			pubIdx = append(pubIdx, i)
 		}
-		if singleThis && tag == "xrayctl-outbound:"+inboundTag {
+		if singleThis && tag == "flubox-outbound:"+inboundTag {
 			fbIdx = append(fbIdx, i)
 		}
-		if (singleThis && strings.HasPrefix(tag, "xrayctl-user-limit:")) ||
-			strings.HasPrefix(tag, "xrayctl-security:") || isBlockedDefault {
+		if (singleThis && strings.HasPrefix(tag, "flubox-user-limit:")) ||
+			strings.HasPrefix(tag, "flubox-security:") || isBlockedDefault {
 			protIdx = append(protIdx, i)
 		}
 	}
@@ -285,9 +285,9 @@ func RebuildUserRules(cfg map[string]any, inboundTag string) {
 		inbTags := jsonx.StringSlice(r, "inboundTag")
 		singleThis := len(inbTags) == 1 && inbTags[0] == inboundTag
 		switch {
-		case singleThis && strings.HasPrefix(rt, "xrayctl-user-domain:"):
+		case singleThis && strings.HasPrefix(rt, "flubox-user-domain:"):
 			personal = append(personal, raw)
-		case singleThis && strings.HasPrefix(rt, "xrayctl-user-outbound:"):
+		case singleThis && strings.HasPrefix(rt, "flubox-user-outbound:"):
 			userDefaults = append(userDefaults, raw)
 		default:
 			base = append(base, raw)
@@ -307,8 +307,8 @@ func RebuildUserRules(cfg map[string]any, inboundTag string) {
 		}
 		rt := jsonx.String(r, "ruleTag")
 		inbTags := jsonx.StringSlice(r, "inboundTag")
-		isPub := len(inbTags) == 1 && inbTags[0] == inboundTag && strings.HasPrefix(rt, "xrayctl-domain:")
-		isDef := rt == "xrayctl-outbound:"+inboundTag
+		isPub := len(inbTags) == 1 && inbTags[0] == inboundTag && strings.HasPrefix(rt, "flubox-domain:")
+		isDef := rt == "flubox-outbound:"+inboundTag
 		if (isPub || isDef) && i < publicAt {
 			publicAt = i
 		}
@@ -401,7 +401,7 @@ func (m *Manager) AddDomainRule(inboundTag, match, domainsRaw, outboundRef strin
 				continue
 			}
 			inbTags := jsonx.StringSlice(r, "inboundTag")
-			if strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-domain:") &&
+			if strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-domain:") &&
 				len(inbTags) == 1 && inbTags[0] == inboundTag && firstDomain(r) == expr {
 				dup = true
 				break
@@ -411,7 +411,7 @@ func (m *Manager) AddDomainRule(inboundTag, match, domainsRaw, outboundRef strin
 			m.Term.Warn(fmt.Sprintf("已跳过已有域名规则：%s %s %s。", inboundTag, match, d))
 			continue
 		}
-		ruleTag := uniqueRuleTag(cand, "xrayctl-domain:", 4)
+		ruleTag := uniqueRuleTag(cand, "flubox-domain:", 4)
 		newRule := map[string]any{
 			"type":        "field",
 			"inboundTag":  []any{inboundTag},
@@ -471,7 +471,7 @@ func insertDomainRule(cfg map[string]any, inboundTag, match, domain string, newR
 		rt := jsonx.String(r, "ruleTag")
 		inbTags := jsonx.StringSlice(r, "inboundTag")
 		singleThis := len(inbTags) == 1 && inbTags[0] == inboundTag
-		isManagedDom := singleThis && strings.HasPrefix(rt, "xrayctl-domain:")
+		isManagedDom := singleThis && strings.HasPrefix(rt, "flubox-domain:")
 		if isManagedDom {
 			lastDomIdx = i
 			expr := firstDomain(r)
@@ -488,7 +488,7 @@ func insertDomainRule(cfg map[string]any, inboundTag, match, domain string, newR
 				}
 			}
 		}
-		if defaultIdx == -1 && (rt == "xrayctl-outbound:"+inboundTag || (singleThis && strings.HasPrefix(rt, "xrayctl-user-outbound:"))) {
+		if defaultIdx == -1 && (rt == "flubox-outbound:"+inboundTag || (singleThis && strings.HasPrefix(rt, "flubox-user-outbound:"))) {
 			defaultIdx = i
 		}
 	}
@@ -535,7 +535,7 @@ func (m *Manager) ListDomainRulesBody(inboundTag string, hideTemplates bool) err
 	found := false
 	for _, raw := range jsonx.Slice(jsonx.Map(cfg, "routing"), "rules") {
 		r, ok := raw.(map[string]any)
-		if !ok || !strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-domain:") {
+		if !ok || !strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-domain:") {
 			continue
 		}
 		if hideTemplates && jsonx.String(r, "template") != "" {
@@ -575,7 +575,7 @@ func (m *Manager) DeleteDomainRule(inboundTag, match, domain string, directOnly 
 	}
 	if match != "" || domain != "" {
 		if inboundTag == "" || match == "" || domain == "" {
-			return errors.New("用法：xrayctl outbound rule delete [入站] [suffix|exact] [域名]")
+			return errors.New("用法：flubox outbound rule delete [入站] [suffix|exact] [域名]")
 		}
 		if match != "suffix" && match != "exact" {
 			return errors.New("匹配方式只能是 suffix 或 exact。")
@@ -593,7 +593,7 @@ func (m *Manager) DeleteDomainRule(inboundTag, match, domain string, directOnly 
 				continue
 			}
 			inbTags := jsonx.StringSlice(r, "inboundTag")
-			if strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-domain:") &&
+			if strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-domain:") &&
 				len(inbTags) == 1 && inbTags[0] == inboundTag && firstDomain(r) == expr {
 				if jsonx.String(r, "template") != "" {
 					templateOwned = true
@@ -627,7 +627,7 @@ func (m *Manager) DeleteDomainRule(inboundTag, match, domain string, directOnly 
 	var items []entry
 	for _, raw := range jsonx.Slice(jsonx.Map(cfg, "routing"), "rules") {
 		r, ok := raw.(map[string]any)
-		if !ok || !strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-domain:") {
+		if !ok || !strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-domain:") {
 			continue
 		}
 		if directOnly && jsonx.String(r, "template") != "" {
@@ -716,9 +716,9 @@ func (m *Manager) UserList(inboundTag string) error {
 			if !ok {
 				continue
 			}
-			if isUserRule(r, "xrayctl-user-domain:", inboundTag, u.ID) {
+			if isUserRule(r, "flubox-user-domain:", inboundTag, u.ID) {
 				domCount++
-			} else if userOut == "" && isUserRule(r, "xrayctl-user-outbound:", inboundTag, u.ID) {
+			} else if userOut == "" && isUserRule(r, "flubox-user-outbound:", inboundTag, u.ID) {
 				userOut = jsonx.String(r, "outboundTag")
 			}
 		}
@@ -778,7 +778,7 @@ func (m *Manager) UserDefaultSet(inboundTag, label, outboundRef string) error {
 	var kept []any
 	for _, raw := range jsonx.Slice(routing, "rules") {
 		r, ok := raw.(map[string]any)
-		if ok && isUserRule(r, "xrayctl-user-outbound:", inboundTag, identity) {
+		if ok && isUserRule(r, "flubox-user-outbound:", inboundTag, identity) {
 			if replaceUserTerm(r, identity, "") {
 				kept = append(kept, r)
 			}
@@ -786,7 +786,7 @@ func (m *Manager) UserDefaultSet(inboundTag, label, outboundRef string) error {
 		}
 		kept = append(kept, raw)
 	}
-	ruleTag := uniqueRuleTag(cand, "xrayctl-user-outbound:", 12)
+	ruleTag := uniqueRuleTag(cand, "flubox-user-outbound:", 12)
 	kept = append(kept, map[string]any{
 		"type":        "field",
 		"inboundTag":  []any{inboundTag},
@@ -833,7 +833,7 @@ func (m *Manager) UserDefaultUnset(inboundTag, label string) error {
 	var kept []any
 	for _, raw := range jsonx.Slice(routing, "rules") {
 		r, ok := raw.(map[string]any)
-		if ok && isUserRule(r, "xrayctl-user-outbound:", inboundTag, identity) {
+		if ok && isUserRule(r, "flubox-user-outbound:", inboundTag, identity) {
 			if replaceUserTerm(r, identity, "") {
 				kept = append(kept, r)
 			}
@@ -860,7 +860,7 @@ func (m *Manager) UserDefaultUnset(inboundTag, label string) error {
 // UserDefault returns a user's configured default outbound tag (or "").
 func (m *Manager) UserDefault(cfg map[string]any, inboundTag, identity string) string {
 	for _, raw := range jsonx.Slice(jsonx.Map(cfg, "routing"), "rules") {
-		if r, ok := raw.(map[string]any); ok && isUserRule(r, "xrayctl-user-outbound:", inboundTag, identity) {
+		if r, ok := raw.(map[string]any); ok && isUserRule(r, "flubox-user-outbound:", inboundTag, identity) {
 			return jsonx.String(r, "outboundTag")
 		}
 	}
@@ -904,7 +904,7 @@ func (m *Manager) UserDomainAdd(inboundTag, label, match, domainsRaw, outboundRe
 		expr := domainRuleValue(match, d)
 		dup := false
 		for _, raw := range rules {
-			if r, ok := raw.(map[string]any); ok && isUserRule(r, "xrayctl-user-domain:", inboundTag, identity) && firstDomain(r) == expr {
+			if r, ok := raw.(map[string]any); ok && isUserRule(r, "flubox-user-domain:", inboundTag, identity) && firstDomain(r) == expr {
 				dup = true
 				break
 			}
@@ -913,7 +913,7 @@ func (m *Manager) UserDomainAdd(inboundTag, label, match, domainsRaw, outboundRe
 			m.Term.Warn("已跳过该用户已有规则：" + d)
 			continue
 		}
-		rt := uniqueRuleTag(cand, "xrayctl-user-domain:", 12)
+		rt := uniqueRuleTag(cand, "flubox-user-domain:", 12)
 		rules = append(rules, map[string]any{
 			"type":        "field",
 			"inboundTag":  []any{inboundTag},
@@ -961,7 +961,7 @@ func UserDomainRules(cfg map[string]any, inboundTag, identity string, directOnly
 	var items []UserDomainRule
 	for _, raw := range jsonx.Slice(jsonx.Map(cfg, "routing"), "rules") {
 		r, _ := raw.(map[string]any)
-		if !isUserRule(r, "xrayctl-user-domain:", inboundTag, identity) {
+		if !isUserRule(r, "flubox-user-domain:", inboundTag, identity) {
 			continue
 		}
 		tpl := jsonx.String(r, "template")
@@ -1039,7 +1039,7 @@ func (m *Manager) UserDomainDelete(inboundTag, label, match, domainsRaw string) 
 		targets[domainRuleValue(match, d)] = true
 	}
 	for _, raw := range jsonx.Slice(jsonx.Map(cfg, "routing"), "rules") {
-		if r, ok := raw.(map[string]any); ok && isUserRule(r, "xrayctl-user-domain:", inboundTag, identity) && jsonx.String(r, "template") != "" && targets[firstDomain(r)] {
+		if r, ok := raw.(map[string]any); ok && isUserRule(r, "flubox-user-domain:", inboundTag, identity) && jsonx.String(r, "template") != "" && targets[firstDomain(r)] {
 			return errors.New("所选域名属于用户模板，请在模板库修改域名；变更会同步到应用该模板的用户。")
 		}
 	}
@@ -1048,7 +1048,7 @@ func (m *Manager) UserDomainDelete(inboundTag, label, match, domainsRaw string) 
 	var kept []any
 	for _, raw := range jsonx.Slice(routing, "rules") {
 		r, ok := raw.(map[string]any)
-		if ok && isUserRule(r, "xrayctl-user-domain:", inboundTag, identity) && targets[firstDomain(r)] {
+		if ok && isUserRule(r, "flubox-user-domain:", inboundTag, identity) && targets[firstDomain(r)] {
 			if replaceUserTerm(r, identity, "") {
 				kept = append(kept, r)
 			}
@@ -1107,7 +1107,7 @@ func (m *Manager) UserRestore(inboundTag, label string, assumeYes bool) error {
 	var kept []any
 	for _, raw := range jsonx.Slice(routing, "rules") {
 		r, ok := raw.(map[string]any)
-		if ok && (isUserRule(r, "xrayctl-user-outbound:", inboundTag, identity) || isUserRule(r, "xrayctl-user-domain:", inboundTag, identity)) {
+		if ok && (isUserRule(r, "flubox-user-outbound:", inboundTag, identity) || isUserRule(r, "flubox-user-domain:", inboundTag, identity)) {
 			if replaceUserTerm(r, identity, "") {
 				kept = append(kept, r)
 			}
@@ -1564,7 +1564,7 @@ func (m *Manager) RemoveUserTemplate(inboundTag, label, name string) error {
 func (m *Manager) rebuildAllTemplateBindings(cfg, meta map[string]any) error {
 	touched := map[string]bool{}
 	for _, raw := range jsonx.Slice(jsonx.Map(cfg, "routing"), "rules") {
-		if r, ok := raw.(map[string]any); ok && strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-domain:") && jsonx.String(r, "template") != "" {
+		if r, ok := raw.(map[string]any); ok && strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-domain:") && jsonx.String(r, "template") != "" {
 			if inbs := jsonx.StringSlice(r, "inboundTag"); len(inbs) > 0 {
 				touched[inbs[0]] = true
 			}
@@ -1634,7 +1634,7 @@ func (m *Manager) rebuildInboundTemplateConfig(cfg map[string]any, inboundTag st
 		}
 		inbTags := jsonx.StringSlice(r, "inboundTag")
 		singleThis := len(inbTags) == 1 && inbTags[0] == inboundTag
-		isDom := singleThis && strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-domain:")
+		isDom := singleThis && strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-domain:")
 		k := firstDomain(r)
 		if isDom && jsonx.String(r, "template") != "" {
 			if d, exists := desired[k]; exists {
@@ -1656,7 +1656,7 @@ func (m *Manager) rebuildInboundTemplateConfig(cfg map[string]any, inboundTag st
 			continue
 		}
 		d := desired[k]
-		rt := uniqueRuleTag(cfg, "xrayctl-domain:", 4)
+		rt := uniqueRuleTag(cfg, "flubox-domain:", 4)
 		newRule := map[string]any{
 			"type":        "field",
 			"inboundTag":  []any{inboundTag},
@@ -1684,7 +1684,7 @@ func (m *Manager) rebuildUserTemplateConfig(cfg, meta map[string]any) error {
 	var base []any
 	for _, raw := range jsonx.Slice(routing, "rules") {
 		r, ok := raw.(map[string]any)
-		if ok && strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-user-domain:") && jsonx.String(r, "template") != "" {
+		if ok && strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-user-domain:") && jsonx.String(r, "template") != "" {
 			if inbs := jsonx.StringSlice(r, "inboundTag"); len(inbs) > 0 {
 				touched[inbs[0]] = true
 			}
@@ -1734,7 +1734,7 @@ func (m *Manager) rebuildUserTemplateConfig(cfg, meta map[string]any) error {
 		d := dedup[k]
 		directExists := false
 		for _, raw := range base {
-			if r, ok := raw.(map[string]any); ok && isUserRule(r, "xrayctl-user-domain:", d.inbound, d.user) && firstDomain(r) == d.domain {
+			if r, ok := raw.(map[string]any); ok && isUserRule(r, "flubox-user-domain:", d.inbound, d.user) && firstDomain(r) == d.domain {
 				directExists = true
 				break
 			}
@@ -1743,7 +1743,7 @@ func (m *Manager) rebuildUserTemplateConfig(cfg, meta map[string]any) error {
 			continue
 		}
 		rawKey, _ := json.Marshal([]string{d.inbound, d.user, d.domain})
-		rt := "xrayctl-user-domain:template:" + base64.StdEncoding.EncodeToString(rawKey)
+		rt := "flubox-user-domain:template:" + base64.StdEncoding.EncodeToString(rawKey)
 		rules = append(rules, map[string]any{
 			"type":        "field",
 			"inboundTag":  []any{d.inbound},

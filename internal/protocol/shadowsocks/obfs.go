@@ -7,16 +7,16 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
-const udpServiceName = "xrayctl-ss2022-udp"
+const udpServiceName = "flubox-ss2022-udp"
 
 // Manager implements the HTTP obfuscation + SS2022 UDP relay Extension.
 type Manager struct {
@@ -42,7 +42,7 @@ func New(paths *config.Paths, plat *platform.Manager, store *state.Store, term *
 
 func (m *Manager) Name() string { return "obfs" }
 
-func (m *Manager) serviceName(tag string) string { return "xrayctl-obfs-" + tag }
+func (m *Manager) serviceName(tag string) string { return "flubox-obfs-" + tag }
 
 func (m *Manager) systemdUnitPath(tag string) string {
 	return filepath.Join(m.Paths.SystemdUnitDir, m.serviceName(tag)+".service")
@@ -124,7 +124,7 @@ func (m *Manager) ServerInstalled() bool {
 	return false
 }
 
-// EnsureInstalled ensures the xrayctl executable is installed so systemd/OpenRC units can invoke it.
+// EnsureInstalled ensures the flubox executable is installed so systemd/OpenRC units can invoke it.
 func (m *Manager) EnsureInstalled() error {
 	if m.Paths.Testing {
 		return nil
@@ -319,9 +319,9 @@ func (m *Manager) UDPServiceSync(applyRuntime bool, excludeTag string) error {
 		if err := os.MkdirAll(m.Paths.SystemdUnitDir, 0o755); err != nil {
 			return err
 		}
-		unit := fmt.Sprintf(`# managed by xrayctl
+		unit := fmt.Sprintf(`# managed by flubox
 [Unit]
-Description=xrayctl SS2022 obfs UDP relay
+Description=flubox SS2022 obfs UDP relay
 After=network.target %s
 
 [Service]
@@ -352,9 +352,9 @@ WantedBy=multi-user.target
 		}
 		_ = os.MkdirAll(m.Paths.LogDir, 0o755)
 		rc := fmt.Sprintf(`#!/sbin/openrc-run
-# managed by xrayctl
-name="xrayctl SS2022 obfs UDP relay"
-description="xrayctl SS2022 obfs UDP relay"
+# managed by flubox
+name="flubox SS2022 obfs UDP relay"
+description="flubox SS2022 obfs UDP relay"
 command="%s"
 command_args="run -format json -config %s"
 command_background=true
@@ -409,9 +409,9 @@ func (m *Manager) ServiceSetup(tag string, applyRuntime bool) error {
 		if err := os.MkdirAll(m.Paths.SystemdUnitDir, 0o755); err != nil {
 			return err
 		}
-		unit := fmt.Sprintf(`# managed by xrayctl
+		unit := fmt.Sprintf(`# managed by flubox
 [Unit]
-Description=xrayctl HTTP obfuscation relay (%s)
+Description=flubox HTTP obfuscation relay (%s)
 After=network.target %s
 
 [Service]
@@ -441,9 +441,9 @@ WantedBy=multi-user.target
 		}
 		_ = os.MkdirAll(m.Paths.LogDir, 0o755)
 		rc := fmt.Sprintf(`#!/sbin/openrc-run
-# managed by xrayctl
-name="xrayctl HTTP obfuscation relay (%s)"
-description="xrayctl HTTP obfuscation relay (%s)"
+# managed by flubox
+name="flubox HTTP obfuscation relay (%s)"
+description="flubox HTTP obfuscation relay (%s)"
 command="%s"
 command_args="internal-obfs-serve %s-p %d --backend-port %d"
 command_background=true
@@ -486,13 +486,13 @@ func (m *Manager) ServiceRemove(tag string) {
 	_ = m.UDPServiceSync(true, "")
 }
 
-// RemoveAllServices removes every xrayctl-obfs-* unit and the UDP relay.
+// RemoveAllServices removes every flubox-obfs-* unit and the UDP relay.
 func (m *Manager) RemoveAllServices() error {
 	for _, tag := range m.ConfiguredTags() {
 		m.ServiceRemove(tag)
 	}
 	for _, dir := range []string{m.Paths.SystemdUnitDir, m.Paths.OpenRCInitDir} {
-		matches, _ := filepath.Glob(filepath.Join(dir, "xrayctl-obfs-*"))
+		matches, _ := filepath.Glob(filepath.Join(dir, "flubox-obfs-*"))
 		for _, p := range matches {
 			name := strings.TrimSuffix(filepath.Base(p), ".service")
 			m.Platform.ServiceDisableNow(name)
@@ -562,10 +562,10 @@ func (m *Manager) Reconcile() error {
 		}
 	}
 	for _, dir := range []string{m.Paths.SystemdUnitDir, m.Paths.OpenRCInitDir} {
-		matches, _ := filepath.Glob(filepath.Join(dir, "xrayctl-obfs-*"))
+		matches, _ := filepath.Glob(filepath.Join(dir, "flubox-obfs-*"))
 		for _, p := range matches {
 			base := filepath.Base(p)
-			tag := strings.TrimSuffix(strings.TrimPrefix(base, "xrayctl-obfs-"), ".service")
+			tag := strings.TrimSuffix(strings.TrimPrefix(base, "flubox-obfs-"), ".service")
 			if !activeSet[tag] {
 				m.ServiceRemove(tag)
 			}
@@ -865,7 +865,7 @@ func (m *Manager) RestorePost(_, _ map[string]any) {
 
 func (m *Manager) PostXrayInstall() {
 	if err := m.SyncAction("restart"); err != nil {
-		m.Term.Warn("部分 obfs-server 服务重启失败，请运行 xrayctl obfs status 查看。")
+		m.Term.Warn("部分 obfs-server 服务重启失败，请运行 flubox obfs status 查看。")
 	}
 }
 
@@ -933,9 +933,9 @@ func (m *Manager) Uninstall(phase string, metaSnapshot map[string]any, step exte
 
 func (m *Manager) ResidualPaths() []string {
 	return []string{
-		filepath.Join(m.Paths.SystemdUnitDir, "xrayctl-obfs-*.service"),
+		filepath.Join(m.Paths.SystemdUnitDir, "flubox-obfs-*.service"),
 		filepath.Join(m.Paths.SystemdUnitDir, udpServiceName+".service"),
-		filepath.Join(m.Paths.OpenRCInitDir, "xrayctl-obfs-*"),
+		filepath.Join(m.Paths.OpenRCInitDir, "flubox-obfs-*"),
 		filepath.Join(m.Paths.OpenRCInitDir, udpServiceName),
 		m.Paths.ObfsUDPConfig,
 	}

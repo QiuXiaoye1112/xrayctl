@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol/builtin"
-	httpproto "github.com/nulleaf/xrayctl/internal/protocol/http"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol/builtin"
+	httpproto "github.com/nulleaf/flubox/internal/protocol/http"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 func newTestOutboundMgr(t *testing.T) (*Manager, *state.Store) {
@@ -22,7 +22,7 @@ func newTestOutboundMgr(t *testing.T) (*Manager, *state.Store) {
 	cfgDir := filepath.Join(dir, "etc")
 	paths := &config.Paths{
 		ConfigDir: cfgDir, ConfigFile: filepath.Join(cfgDir, "config.json"),
-		MetaFile: filepath.Join(cfgDir, "xrayctl.meta.json"), LockFile: filepath.Join(dir, "lock"),
+		MetaFile: filepath.Join(cfgDir, "flubox.meta.json"), LockFile: filepath.Join(dir, "lock"),
 		LogDir: filepath.Join(dir, "log"), TmpDir: dir, XrayBin: filepath.Join(dir, "no-xray"),
 		ServiceName: "xray", PlatformOverride: "systemd", Testing: true,
 	}
@@ -116,7 +116,7 @@ func TestFreedomPrefer6AndRouting(t *testing.T) {
 		t.Fatalf("DeleteTemplate: %v", err)
 	}
 
-	// SyncPrefer6 also generates xrayctl-v6 rules for inbound default rules.
+	// SyncPrefer6 also generates flubox-v6 rules for inbound default rules.
 	wrapTag := Prefer6Tag("2001:db8::1", "1.2.3.4")
 	if err := mgr.AssignOutbound("ht1", wrapTag); err != nil {
 		t.Fatalf("AssignOutbound prefer6: %v", err)
@@ -127,12 +127,12 @@ func TestFreedomPrefer6AndRouting(t *testing.T) {
 	}
 	hasV6Def := false
 	for _, raw := range jsonx.Slice(jsonx.Map(cPrefer, "routing"), "rules") {
-		if r, ok := raw.(map[string]any); ok && jsonx.String(r, "ruleTag") == "xrayctl-v6:xrayctl-outbound:ht1" {
+		if r, ok := raw.(map[string]any); ok && jsonx.String(r, "ruleTag") == "flubox-v6:flubox-outbound:ht1" {
 			hasV6Def = true
 		}
 	}
 	if !hasV6Def {
-		t.Fatal("expected SyncPrefer6 to generate xrayctl-v6:xrayctl-outbound:ht1")
+		t.Fatal("expected SyncPrefer6 to generate flubox-v6:flubox-outbound:ht1")
 	}
 	if err := mgr.AssignOutbound("ht1", "direct"); err != nil {
 		t.Fatalf("AssignOutbound direct: %v", err)
@@ -142,8 +142,8 @@ func TestFreedomPrefer6AndRouting(t *testing.T) {
 		t.Fatalf("SyncPrefer6 after direct: %v", err)
 	}
 	for _, raw := range jsonx.Slice(jsonx.Map(cDirect, "routing"), "rules") {
-		if r, ok := raw.(map[string]any); ok && jsonx.String(r, "ruleTag") == "xrayctl-v6:xrayctl-outbound:ht1" {
-			t.Fatal("expected xrayctl-v6:xrayctl-outbound:ht1 to be removed when default switches back to direct")
+		if r, ok := raw.(map[string]any); ok && jsonx.String(r, "ruleTag") == "flubox-v6:flubox-outbound:ht1" {
+			t.Fatal("expected flubox-v6:flubox-outbound:ht1 to be removed when default switches back to direct")
 		}
 	}
 }

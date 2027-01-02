@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/protocol/tsubasa"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/protocol/tsubasa"
 )
 
 func TestTsubasaShareModes(t *testing.T) {

@@ -10,18 +10,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 type object = map[string]any
 
-func (m *Manager) prefix() string { return "xrayctl-" + m.ID + "-" }
+func (m *Manager) prefix() string { return "flubox-" + m.ID + "-" }
 
-func (m *Manager) owner() string { return "# managed by xrayctl (" + m.Title + ")\n" }
+func (m *Manager) owner() string { return "# managed by flubox (" + m.Title + ")\n" }
 
 type Manager struct {
 	extension.BaseExtension
@@ -64,7 +64,7 @@ func (m *Manager) ValidateAddressChange(tag, _, address string, port int, networ
 }
 
 func (m *Manager) OwnSocketMatch(tag, details string, _ object) bool {
-	return validate.Tag(tag) && m.owned(tag) && strings.Contains(details, `"xrayctl"`)
+	return validate.Tag(tag) && m.owned(tag) && strings.Contains(details, `"flubox"`)
 }
 
 func (m *Manager) path(tag string) string {
@@ -95,7 +95,7 @@ func (m *Manager) unit(tag string) (string, os.FileMode, error) {
 	switch m.Platform.DetectInitSystem() {
 	case platform.InitSystemd:
 		return m.owner() + fmt.Sprintf(`[Unit]
-Description=xrayctl %s (%s)
+Description=flubox %s (%s)
 After=network-online.target %s
 Wants=network-online.target
 
@@ -115,7 +115,7 @@ TimeoutStartSec=15
 WantedBy=multi-user.target
 `, m.Title, tag, p.SystemdUnit, p.RuntimeUser, p.RuntimeGroup, p.QuickCommand, m.ID, tag), 0644, nil
 	case platform.InitOpenRC:
-		return "#!/sbin/openrc-run\n" + m.owner() + fmt.Sprintf(`name="xrayctl %s (%s)"
+		return "#!/sbin/openrc-run\n" + m.owner() + fmt.Sprintf(`name="flubox %s (%s)"
 command="%s"
 command_args="internal-%s-serve %s"
 command_background=true
@@ -163,7 +163,7 @@ func (m *Manager) setup(tag string, active bool) error {
 	}
 	path := m.path(tag)
 	if !filepath.IsAbs(path) || !filepath.IsAbs(m.Paths.QuickCommand) {
-		return errors.New("前端需要已安装的 xrayctl 和服务目录")
+		return errors.New("前端需要已安装的 flubox 和服务目录")
 	}
 	if _, err := os.Lstat(path); !os.IsNotExist(err) && !m.owned(tag) {
 		return fmt.Errorf("拒绝覆盖非托管服务 %s", path)

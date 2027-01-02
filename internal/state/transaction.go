@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 // MetaMutator describes a metadata transformation inside a state commit transaction.
@@ -99,7 +99,7 @@ func (s *Store) ValidateRestoreConfig(path string) error {
 // ensures managed user stats are preserved or auto-enabled on first authenticated user.
 func (s *Store) PrepareCandidateWithUserStats(candidate map[string]any) (map[string]any, error) {
 	if s.TrafficManagedConfig != nil && s.TrafficManagedConfig() {
-		if !jsonx.Bool(jsonx.Map(candidate, "xrayctlUserStats"), "enabled") {
+		if !jsonx.Bool(jsonx.Map(candidate, "fluboxUserStats"), "enabled") {
 			return nil, errors.New("用户流量管理正在使用此配置；拒绝移除统计配置。")
 		}
 		addr := jsonx.String(jsonx.Map(candidate, "api"), "listen")
@@ -108,7 +108,7 @@ func (s *Store) PrepareCandidateWithUserStats(candidate map[string]any) (map[str
 		}
 		return candidate, nil
 	}
-	if s.TrafficHasClients != nil && s.TrafficHasClients(candidate) && !jsonx.Bool(jsonx.Map(candidate, "xrayctlUserStats"), "enabled") {
+	if s.TrafficHasClients != nil && s.TrafficHasClients(candidate) && !jsonx.Bool(jsonx.Map(candidate, "fluboxUserStats"), "enabled") {
 		addr := jsonx.String(jsonx.Map(candidate, "api"), "listen")
 		if addr == "" && s.TrafficChooseAddress != nil {
 			addr, _ = s.TrafficChooseAddress(candidate)
@@ -223,8 +223,8 @@ func (s *Store) Commit(candidate map[string]any, mutator *MetaMutator) error {
 
 	var trafficLock *platform.FileLock
 	if _, err := os.Stat(s.Paths.TrafficFile); err == nil {
-		if jsonx.Bool(jsonx.Map(configSnapshot, "xrayctlUserStats"), "enabled") ||
-			jsonx.Bool(jsonx.Map(candidate, "xrayctlUserStats"), "enabled") {
+		if jsonx.Bool(jsonx.Map(configSnapshot, "fluboxUserStats"), "enabled") ||
+			jsonx.Bool(jsonx.Map(candidate, "fluboxUserStats"), "enabled") {
 			if !s.TrafficLockHeld && s.TrafficAcquireLock != nil {
 				lock, err := s.TrafficAcquireLock()
 				if err != nil {
@@ -375,7 +375,7 @@ func (s *Store) CommitInboundRename(candidate map[string]any, oldTag, newTag str
 	})
 }
 
-// CommitMetadata updates only xrayctl.meta.json atomically after validation.
+// CommitMetadata updates only flubox.meta.json atomically after validation.
 func (s *Store) CommitMetadata(apply func(meta map[string]any) error) error {
 	if err := s.Term.CheckAnswers(); err != nil {
 		return err

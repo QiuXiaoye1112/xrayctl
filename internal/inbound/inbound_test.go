@@ -7,16 +7,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol/builtin"
-	"github.com/nulleaf/xrayctl/internal/protocol/hysteria2"
-	"github.com/nulleaf/xrayctl/internal/protocol/shadowsocks"
-	"github.com/nulleaf/xrayctl/internal/protocol/socks"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol/builtin"
+	"github.com/nulleaf/flubox/internal/protocol/hysteria2"
+	"github.com/nulleaf/flubox/internal/protocol/shadowsocks"
+	"github.com/nulleaf/flubox/internal/protocol/socks"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 func newTestInboundMgr(t *testing.T, input string) (*Manager, *state.Store, *bytes.Buffer) {
@@ -25,8 +25,8 @@ func newTestInboundMgr(t *testing.T, input string) (*Manager, *state.Store, *byt
 	cfgDir := filepath.Join(dir, "etc")
 	paths := &config.Paths{
 		ConfigDir: cfgDir, ConfigFile: filepath.Join(cfgDir, "config.json"),
-		MetaFile: filepath.Join(cfgDir, "xrayctl.meta.json"), CertDir: filepath.Join(cfgDir, "certs"),
-		BackupDir: filepath.Join(dir, "backup"), BackupOwnershipFile: filepath.Join(dir, "backup", ".xrayctl-owned"),
+		MetaFile: filepath.Join(cfgDir, "flubox.meta.json"), CertDir: filepath.Join(cfgDir, "certs"),
+		BackupDir: filepath.Join(dir, "backup"), BackupOwnershipFile: filepath.Join(dir, "backup", ".flubox-owned"),
 		LockFile: filepath.Join(dir, "lock"), LogDir: filepath.Join(dir, "log"), TmpDir: dir, XrayBin: filepath.Join(dir, "no-xray"),
 		ServiceName: "xray", PlatformOverride: "systemd", Testing: true,
 	}

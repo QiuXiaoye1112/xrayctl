@@ -10,14 +10,14 @@ type helpEntry struct {
 	path, args, detail, example string
 }
 
-const guide = `xrayctl - Xray Linux 管理脚本
-直接运行 xrayctl 打开菜单。使用 xrayctl help <命令路径> 或 xrayctl <命令路径> --help 查看详情。
-  xrayctl inbound add naive --help
-  xrayctl help traffic user usage
-  xrayctl help all    输出完整离线手册，包括全部示例
+const guide = `FluBox - Linux 多协议代理服务管理工具
+直接运行 flubox 打开菜单。使用 flubox help <命令路径> 或 flubox <命令路径> --help 查看详情。
+  flubox inbound add naive --help
+  flubox help traffic user usage
+  flubox help all    输出完整离线手册，包括全部示例
 <参数> 必填，[参数] 可选，| 表示任选一个。示例中的名称、IP、域名和路径请替换成本机实际值。
 用法按非交互方式列出，命令路径不含实际参数值。管理配置和服务通常需要 root 权限。
-自动化建议先查 xrayctl inbound list --json 和 xrayctl client list <标签> --json，写入前备份，写入后复查。
+自动化建议先查 flubox inbound list --json 和 flubox client list <标签> --json，写入前备份，写入后复查。
 --non-interactive 禁止向导，缺少必需参数时报错。--json 同时禁止交互，返回 ok、code、dryRun、output、error，部分查询另有 data。
 --dry-run 仅用于标明支持预检的命令。--yes 仅用于标明支持确认的操作。请检查退出码，避免将凭据、链接、订阅和配置写入日志。`
 
@@ -34,7 +34,7 @@ func (h helpEntry) preview() bool {
 }
 
 func (h helpEntry) usage() string {
-	s := strings.TrimSpace("xrayctl " + h.path + " " + h.args)
+	s := strings.TrimSpace("flubox " + h.path + " " + h.args)
 	if h.preview() {
 		s += " [--dry-run]"
 	}
@@ -108,7 +108,7 @@ func (a *App) commandHelp(argv []string) int {
 			fmt.Fprintf(out, "\n用法  %s\n%s\n", h.usage(), h.detail)
 			for _, alias := range helpAliases {
 				if alias[1] == h.path {
-					fmt.Fprintln(out, "别名  xrayctl "+alias[0])
+					fmt.Fprintln(out, "别名  flubox "+alias[0])
 				}
 			}
 			if h.preview() {
@@ -116,7 +116,7 @@ func (a *App) commandHelp(argv []string) int {
 			}
 			fmt.Fprintln(out, "示例")
 			for _, args := range strings.Split(h.example, "\n") {
-				fmt.Fprintln(out, "  "+strings.TrimSpace("xrayctl "+h.path+" "+args))
+				fmt.Fprintln(out, "  "+strings.TrimSpace("flubox "+h.path+" "+args))
 			}
 		}
 	}
@@ -134,7 +134,7 @@ func (a *App) commandHelp(argv []string) int {
 		}
 	}
 	if !found && !children {
-		a.Term.Error("未找到该帮助主题。请用 xrayctl help 查看命令路径，不要带实际标签或参数值。")
+		a.Term.Error("未找到该帮助主题。请用 flubox help 查看命令路径，不要带实际标签或参数值。")
 		return 2
 	}
 	fmt.Fprintln(out, "\n自动化可加 --json（含 --non-interactive），检查退出码与 ok。交互专用操作除外。")

@@ -16,27 +16,27 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 const (
-	legacyNFTTable    = "xrayctl_traffic"
-	legacyIPTInChain  = "XRAYCTL_TRAFFIC_IN"
-	legacyIPTOutChain = "XRAYCTL_TRAFFIC_OUT"
-	defaultAPITag     = "xrayctl-user-stats"
-	denyOutboundTag   = "xrayctl-user-deny"
-	userLimitPrefix   = "xrayctl-user-limit:"
+	legacyNFTTable    = "flubox_traffic"
+	legacyIPTInChain  = "FLUBOX_TRAFFIC_IN"
+	legacyIPTOutChain = "FLUBOX_TRAFFIC_OUT"
+	defaultAPITag     = "flubox-user-stats"
+	denyOutboundTag   = "flubox-user-deny"
+	userLimitPrefix   = "flubox-user-limit:"
 	timeLayout        = "2006-01-02 15:04:05"
 )
 
 var (
-	reManagedID = regexp.MustCompile(`^xrayctl-user-[0-9a-f]{32}$`)
+	reManagedID = regexp.MustCompile(`^flubox-user-[0-9a-f]{32}$`)
 	reStatName  = regexp.MustCompile(`^user>>>([^>]+)>>>traffic>>>(uplink|downlink)$`)
 	reBackRef   = regexp.MustCompile(`\(\?[=!<]|\\[1-9]`)
 )
@@ -96,13 +96,13 @@ func (m *Manager) Now() string {
 	return time.Now().Format(timeLayout)
 }
 
-// ManagedConfig reports whether config.json has xrayctlUserStats.enabled == true.
+// ManagedConfig reports whether config.json has fluboxUserStats.enabled == true.
 func (m *Manager) ManagedConfig() bool {
 	cfg, err := m.Store.ReadConfig()
 	if err != nil {
 		return false
 	}
-	return jsonx.Bool(jsonx.Map(cfg, "xrayctlUserStats"), "enabled")
+	return jsonx.Bool(jsonx.Map(cfg, "fluboxUserStats"), "enabled")
 }
 
 // HasClients reports whether any inbound in cfg contains eligible authenticated users.
@@ -121,7 +121,7 @@ func (m *Manager) ScopedAccounts() bool {
 		return false
 	}
 	res, err := m.Platform.Run(m.Paths.XrayBin, "version")
-	return err == nil && strings.Contains(res.Stdout, " xctl-scoped-v1 ")
+	return err == nil && strings.Contains(res.Stdout, " flubox-scoped-v1 ")
 }
 
 // Inventory builds the protocol-agnostic list of authenticated users with ambiguity flags.
@@ -203,7 +203,7 @@ func collectAllEmailsLower(v any, counts map[string]int) {
 }
 
 // PrepareIdentities assigns globally unique internal emails to clients-model users
-// while preserving display names in xrayctlLabel and safely updating user routing rules.
+// while preserving display names in fluboxLabel and safely updating user routing rules.
 func (m *Manager) PrepareIdentities(input map[string]any) (map[string]any, error) {
 	working := jsonx.Clone(input)
 	type mapping struct{ old, new string }
@@ -222,7 +222,7 @@ func (m *Manager) PrepareIdentities(input map[string]any) (map[string]any, error
 			if e, has := c["email"].(string); has && !validate.SafeStatsLabel(e) && e != "" {
 				return nil, errors.New("用户名称含有无法安全处理的字符，请先修正配置。")
 			}
-			if l, has := c["xrayctlLabel"].(string); has && !validate.SafeStatsLabel(l) && l != "" {
+			if l, has := c["fluboxLabel"].(string); has && !validate.SafeStatsLabel(l) && l != "" {
 				return nil, errors.New("用户名称含有无法安全处理的字符，请先修正配置。")
 			}
 		}
@@ -241,7 +241,7 @@ func (m *Manager) PrepareIdentities(input map[string]any) (map[string]any, error
 			if !ok {
 				continue
 			}
-			if _, has := c["xrayctlLabel"]; has && c["xrayctlLabel"] != nil {
+			if _, has := c["fluboxLabel"]; has && c["fluboxLabel"] != nil {
 				managedEmails[jsonx.String(c, "email")] = true
 			}
 		}
@@ -258,7 +258,7 @@ func (m *Manager) PrepareIdentities(input map[string]any) (map[string]any, error
 			if !ok {
 				continue
 			}
-			if _, has := c["xrayctlLabel"]; has && c["xrayctlLabel"] != nil {
+			if _, has := c["fluboxLabel"]; has && c["fluboxLabel"] != nil {
 				continue
 			}
 			orig := jsonx.String(c, "email")
@@ -271,14 +271,14 @@ func (m *Manager) PrepareIdentities(input map[string]any) (map[string]any, error
 			}
 			var identity string
 			for {
-				identity = "xrayctl-user-" + randomHex16()
+				identity = "flubox-user-" + randomHex16()
 				if usedEmails[strings.ToLower(identity)] == 0 {
 					break
 				}
 			}
 			usedEmails[strings.ToLower(identity)]++
 			managedEmails[identity] = true
-			c["xrayctlLabel"] = label
+			c["fluboxLabel"] = label
 			c["email"] = identity
 			mappings = append(mappings, mapping{old: orig, new: identity})
 		}
@@ -353,7 +353,7 @@ func (m *Manager) PrepareIdentities(input map[string]any) (map[string]any, error
 			if !ok {
 				continue
 			}
-			lbl := jsonx.String(c, "xrayctlLabel")
+			lbl := jsonx.String(c, "fluboxLabel")
 			em := jsonx.String(c, "email")
 			if lbl == "" || !reManagedID.MatchString(em) || finalCounts[strings.ToLower(em)] != 1 {
 				return nil, errors.New("managed client identity invariant violated")
@@ -409,7 +409,7 @@ func (m *Manager) PrepareConfig(input map[string]any, address string) (map[strin
 			}
 		}
 	}
-	if !jsonx.Bool(jsonx.Map(input, "xrayctlUserStats"), "enabled") {
+	if !jsonx.Bool(jsonx.Map(input, "fluboxUserStats"), "enabled") {
 		for _, rawR := range jsonx.Slice(jsonx.Map(input, "routing"), "rules") {
 			if r, ok := rawR.(map[string]any); ok && strings.HasPrefix(jsonx.String(r, "ruleTag"), userLimitPrefix) {
 				return nil, errors.New("已有 API 配置或标签冲突，无法安全配置本机用户统计。")
@@ -459,7 +459,7 @@ func (m *Manager) PrepareConfig(input map[string]any, address string) (map[strin
 		svcAny[i] = s
 	}
 	newAPI["services"] = svcAny
-	out["xrayctlUserStats"] = map[string]any{"enabled": true}
+	out["fluboxUserStats"] = map[string]any{"enabled": true}
 
 	policy := jsonx.EnsureMap(out, "policy")
 	levels := jsonx.EnsureMap(policy, "levels")
@@ -984,7 +984,7 @@ func (m *Manager) CollectLocked() error {
 		return err
 	}
 	addr := ""
-	if jsonx.Bool(jsonx.Map(cfg, "xrayctlUserStats"), "enabled") {
+	if jsonx.Bool(jsonx.Map(cfg, "fluboxUserStats"), "enabled") {
 		addr = jsonx.String(jsonx.Map(cfg, "api"), "listen")
 	}
 	if addr == "" {
@@ -1024,7 +1024,7 @@ func (m *Manager) CollectSerialized() error {
 	return m.CollectLocked()
 }
 
-// BuildLimitConfig computes the candidate Xray config with xrayctl-user-limit:* blackhole rules.
+// BuildLimitConfig computes the candidate Xray config with flubox-user-limit:* blackhole rules.
 func BuildLimitConfig(cfg, trafficDoc map[string]any, inventory []InventoryItem) map[string]any {
 	out := jsonx.Clone(cfg)
 	var limitRules []any
@@ -1846,7 +1846,7 @@ func (m *Manager) TimerInstall() error {
 		timerPath := m.Paths.TrafficSystemdTimer()
 		_ = os.MkdirAll(filepath.Dir(svcPath), 0o755)
 		svc := fmt.Sprintf(`[Unit]
-Description=Collect xrayctl user traffic and enforce quotas
+Description=Collect flubox user traffic and enforce quotas
 After=network-online.target
 
 [Service]
@@ -1860,7 +1860,7 @@ ProtectHome=true
 ReadWritePaths=%s
 `, m.Paths.QuickCommand, wp)
 		timer := `[Unit]
-Description=Collect xrayctl traffic every minute
+Description=Collect flubox traffic every minute
 
 [Timer]
 OnBootSec=2min
@@ -1879,10 +1879,10 @@ WantedBy=timers.target
 			return err
 		}
 		m.Platform.DaemonReload()
-		if err := m.Platform.ServiceEnable("xrayctl-traffic-collect.timer"); err != nil {
+		if err := m.Platform.ServiceEnable("flubox-traffic-collect.timer"); err != nil {
 			return err
 		}
-		if err := m.Platform.ServiceRestart("xrayctl-traffic-collect.timer", true); err != nil {
+		if err := m.Platform.ServiceRestart("flubox-traffic-collect.timer", true); err != nil {
 			return err
 		}
 		_ = m.Store.MetaResourceRegister("trafficService", svcPath)
@@ -1892,8 +1892,8 @@ WantedBy=timers.target
 		rcPath := m.Paths.TrafficOpenRCService()
 		_ = os.MkdirAll(filepath.Dir(rcPath), 0o755)
 		rc := fmt.Sprintf(`#!/sbin/openrc-run
-name="xrayctl traffic collector"
-description="Collect xrayctl user traffic and enforce quotas"
+name="flubox traffic collector"
+description="Collect flubox user traffic and enforce quotas"
 command="%s"
 command_args="internal-traffic-watch"
 command_user="root:root"
@@ -1905,10 +1905,10 @@ depend() { need net; after xray; }
 		if err := os.WriteFile(rcPath, []byte(rc), 0o755); err != nil {
 			return err
 		}
-		if err := m.Platform.ServiceEnable("xrayctl-traffic-collect"); err != nil {
+		if err := m.Platform.ServiceEnable("flubox-traffic-collect"); err != nil {
 			return err
 		}
-		if err := m.Platform.ServiceRestart("xrayctl-traffic-collect", false); err != nil {
+		if err := m.Platform.ServiceRestart("flubox-traffic-collect", false); err != nil {
 			return err
 		}
 		_ = m.Store.MetaResourceRegister("trafficService", rcPath)
@@ -1944,8 +1944,8 @@ func (m *Manager) RefreshSystemdWritePaths() error {
 
 // TimerRemove stops and deletes collector timer/service units.
 func (m *Manager) TimerRemove() {
-	m.Platform.ServiceDisableNow("xrayctl-traffic-collect.timer")
-	m.Platform.ServiceDisableNow("xrayctl-traffic-collect")
+	m.Platform.ServiceDisableNow("flubox-traffic-collect.timer")
+	m.Platform.ServiceDisableNow("flubox-traffic-collect")
 	_ = os.Remove(m.Paths.TrafficSystemdService())
 	_ = os.Remove(m.Paths.TrafficSystemdTimer())
 	_ = os.Remove(m.Paths.TrafficOpenRCService())
@@ -1991,8 +1991,8 @@ func (m *Manager) clearLegacyBackend(backend string) error {
 				continue
 			}
 			var rule struct{ Comment string }
-			if err := json.Unmarshal(raw, &rule); err != nil || !strings.HasPrefix(rule.Comment, "xrayctl-traffic:") {
-				return fmt.Errorf("nftables 表 %s 含有非 xrayctl 规则，拒绝删除。", legacyNFTTable)
+			if err := json.Unmarshal(raw, &rule); err != nil || !strings.HasPrefix(rule.Comment, "flubox-traffic:") {
+				return fmt.Errorf("nftables 表 %s 含有非 flubox 规则，拒绝删除。", legacyNFTTable)
 			}
 		}
 		_, err = m.Platform.Run("nft", "delete", "table", "inet", legacyNFTTable)
@@ -2008,7 +2008,7 @@ func (m *Manager) clearLegacyBackend(backend string) error {
 					continue
 				}
 				for _, line := range strings.Split(res.Stdout, "\n") {
-					if strings.HasPrefix(line, "-A "+chain+" ") && !strings.Contains(line, "xrayctl-traffic:") {
+					if strings.HasPrefix(line, "-A "+chain+" ") && !strings.Contains(line, "flubox-traffic:") {
 						return errors.New("foreign iptables rules")
 					}
 				}

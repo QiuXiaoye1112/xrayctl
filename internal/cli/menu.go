@@ -6,13 +6,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/inbound"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/outbound"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/traffic"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/inbound"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/outbound"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/traffic"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 func (a *App) reportErr(err error) {
@@ -68,7 +68,7 @@ func (a *App) readMenuChoice(max int) (int, bool) {
 func (a *App) MainMenu() {
 	for {
 		a.Term.ClearScreen()
-		a.Term.Page("xrayctl · Xray Linux 管理控制台  v" + config.Version)
+		a.Term.Page("FluBox · 多协议代理服务管理控制台  v" + config.Version)
 		a.Service.ShowMainSummary()
 		a.Service.ShowMainInbounds()
 		a.Term.MenuGroup("代理与路由")
@@ -505,7 +505,7 @@ func (a *App) InboundOutboundDetailMenu(tag string) {
 		for _, raw := range jsonx.Slice(jsonx.Map(cfg, "routing"), "rules") {
 			r, _ := raw.(map[string]any)
 			tags := jsonx.StringSlice(r, "inboundTag")
-			if len(tags) == 1 && tags[0] == tag && strings.HasPrefix(jsonx.String(r, "ruleTag"), "xrayctl-domain:") && jsonx.String(r, "template") == "" {
+			if len(tags) == 1 && tags[0] == tag && strings.HasPrefix(jsonx.String(r, "ruleTag"), "flubox-domain:") && jsonx.String(r, "template") == "" {
 				publicCount++
 			}
 		}

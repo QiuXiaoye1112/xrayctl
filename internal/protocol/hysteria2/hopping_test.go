@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 func TestBuildNftBatch(t *testing.T) {
@@ -25,8 +25,8 @@ func TestBuildNftBatch(t *testing.T) {
 		t.Fatalf("BuildNftBatch: %v", err)
 	}
 	for _, want := range []string{
-		"table inet xrayctl_hy2_hop",
-		"delete table inet xrayctl_hy2_hop",
+		"table inet flubox_hy2_hop",
+		"delete table inet flubox_hy2_hop",
 		"ip daddr 1.2.3.4 udp dport 30000-31000 dnat ip to 1.2.3.4:44444",
 		"ip6 daddr 2001:0db8:0000:0000:0000:0000:0000:0001 udp dport 40000-41000 dnat ip6 to [2001:0db8:0000:0000:0000:0000:0000:0001]:44445",
 		"udp dport 50000-50010 redirect to :44446",
@@ -42,7 +42,7 @@ func TestConflictDetectionAndPickInternalPort(t *testing.T) {
 	cfgDir := filepath.Join(dir, "etc")
 	paths := &config.Paths{
 		ConfigDir: cfgDir, ConfigFile: filepath.Join(cfgDir, "config.json"),
-		MetaFile: filepath.Join(cfgDir, "xrayctl.meta.json"), LockFile: filepath.Join(dir, "lock"),
+		MetaFile: filepath.Join(cfgDir, "flubox.meta.json"), LockFile: filepath.Join(dir, "lock"),
 		TmpDir: dir, ServiceName: "xray", PlatformOverride: "systemd", Testing: true,
 	}
 	var out bytes.Buffer

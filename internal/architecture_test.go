@@ -11,18 +11,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/inbound"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/outbound"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/service"
-	"github.com/nulleaf/xrayctl/internal/share"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/traffic"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/inbound"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/outbound"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/service"
+	"github.com/nulleaf/flubox/internal/share"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/traffic"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 // Keep external wire libraries confined to their frontend and real probes.
@@ -42,7 +42,7 @@ func TestExternalDependenciesConfinedToFrontends(t *testing.T) {
 		for _, imp := range file.Imports {
 			name, _ := strconv.Unquote(imp.Path.Value)
 			first, _, _ := strings.Cut(name, "/")
-			if !strings.Contains(first, ".") || strings.HasPrefix(name, "github.com/nulleaf/xrayctl/") {
+			if !strings.Contains(first, ".") || strings.HasPrefix(name, "github.com/nulleaf/flubox/") {
 				continue
 			}
 			anyTLS := filepath.Dir(path) == "protocol/anytls" || path == "cli/anytls_real_test.go"
@@ -303,7 +303,7 @@ func (mockProtocol) RotateCredential(ctx *protocol.ClientContext) (string, func(
 		settings := jsonx.EnsureMap(inb, "settings")
 		for _, raw := range jsonx.Slice(settings, "clients") {
 			c, _ := raw.(map[string]any)
-			if jsonx.String(c, "xrayctlLabel") == ctx.Label || jsonx.String(c, "email") == ctx.Label {
+			if jsonx.String(c, "fluboxLabel") == ctx.Label || jsonx.String(c, "email") == ctx.Label {
 				c["token"] = newTok
 			}
 		}
@@ -316,7 +316,7 @@ func (mockProtocol) ShareLinks(ctx *protocol.ShareContext) (bool, string, []prot
 	var entries []protocol.ShareEntry
 	for _, raw := range jsonx.Slice(jsonx.Map(ctx.Inbound, "settings"), "clients") {
 		c, _ := raw.(map[string]any)
-		label := jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email"))
+		label := jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email"))
 		tok := jsonx.String(c, "token")
 		if ctx.Filter != "" && label != ctx.Filter {
 			continue
@@ -332,14 +332,14 @@ func testPathsForMock(dir string) *config.Paths {
 	return &config.Paths{
 		ConfigDir:           cfgDir,
 		ConfigFile:          filepath.Join(cfgDir, "config.json"),
-		MetaFile:            filepath.Join(cfgDir, "xrayctl.meta.json"),
+		MetaFile:            filepath.Join(cfgDir, "flubox.meta.json"),
 		CertDir:             filepath.Join(cfgDir, "certs"),
 		LogDir:              filepath.Join(dir, "log"),
 		BackupDir:           filepath.Join(dir, "backup"),
-		BackupOwnershipFile: filepath.Join(dir, "backup", ".xrayctl-owned"),
+		BackupOwnershipFile: filepath.Join(dir, "backup", ".flubox-owned"),
 		TrafficFile:         filepath.Join(libDir, "traffic.json"),
 		TrafficLock:         filepath.Join(dir, "traffic.lock"),
-		LockFile:            filepath.Join(dir, "xrayctl.lock"),
+		LockFile:            filepath.Join(dir, "flubox.lock"),
 		TmpDir:              dir,
 		XrayBin:             filepath.Join(dir, "missing-xray"),
 		ServiceName:         "xray",

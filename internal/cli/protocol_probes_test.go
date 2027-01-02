@@ -13,16 +13,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/protocol/anytls"
-	httpproto "github.com/nulleaf/xrayctl/internal/protocol/http"
-	"github.com/nulleaf/xrayctl/internal/protocol/hysteria2"
-	"github.com/nulleaf/xrayctl/internal/protocol/naive"
-	"github.com/nulleaf/xrayctl/internal/protocol/shadowsocks"
-	"github.com/nulleaf/xrayctl/internal/protocol/socks"
-	"github.com/nulleaf/xrayctl/internal/protocol/tsubasa"
-	"github.com/nulleaf/xrayctl/internal/protocol/vless"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/protocol/anytls"
+	httpproto "github.com/nulleaf/flubox/internal/protocol/http"
+	"github.com/nulleaf/flubox/internal/protocol/hysteria2"
+	"github.com/nulleaf/flubox/internal/protocol/naive"
+	"github.com/nulleaf/flubox/internal/protocol/shadowsocks"
+	"github.com/nulleaf/flubox/internal/protocol/socks"
+	"github.com/nulleaf/flubox/internal/protocol/tsubasa"
+	"github.com/nulleaf/flubox/internal/protocol/vless"
 )
 
 type probeObject = map[string]any

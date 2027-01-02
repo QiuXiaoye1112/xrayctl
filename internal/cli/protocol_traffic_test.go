@@ -10,9 +10,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/protocol/builtin"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/protocol/builtin"
 )
 
 type trafficProbes struct {
@@ -32,13 +32,13 @@ func TestRealProtocolTraffic(t *testing.T) {
 }
 
 func testProtocolTraffic(t *testing.T, id string) {
-	bin := os.Getenv("XRAYCTL_REAL_XRAY_BIN")
+	bin := os.Getenv("FLUBOX_REAL_XRAY_BIN")
 	t.Setenv("XRAY_BUF_SPLICE", "disable")
 	a, out, stderr := newTestApp(t)
 	p, s, m := a.Paths, a.Store, a.Traffic
 	p.XrayBin = bin
 	p.SystemdUnitDir = p.TmpDir + "/systemd"
-	p.QuickCommand = p.TmpDir + "/xrayctl"
+	p.QuickCommand = p.TmpDir + "/flubox"
 	p.SystemdUnit = "xray.service"
 	p.TrafficNow = "2026-02-28 23:59:59"
 	check := func(e error) {
@@ -77,7 +77,7 @@ func testProtocolTraffic(t *testing.T, id string) {
 	}
 	// Even offline unit tests must reject a registered protocol with no fixture.
 	if bin == "" {
-		t.Skip("set XRAYCTL_REAL_XRAY_BIN")
+		t.Skip("set FLUBOX_REAL_XRAY_BIN")
 	}
 	check(s.EnsureConfig())
 	// VLESS freedom blocks private targets by default. Allow only this test's loopback echo servers.

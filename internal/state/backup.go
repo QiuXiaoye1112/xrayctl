@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 // EnsureBackupDir creates BackupDir (0700) and verifies/writes its ownership marker.
@@ -80,7 +80,7 @@ func (s *Store) BackupAll(target string) error {
 		return err
 	}
 	if target == "" {
-		target = filepath.Join(s.Paths.BackupDir, "xrayctl-"+time.Now().Format("20060102-150405")+".tar.gz")
+		target = filepath.Join(s.Paths.BackupDir, "flubox-"+time.Now().Format("20060102-150405")+".tar.gz")
 	}
 	if s.TrafficIsEnabled != nil && s.TrafficIsEnabled() && s.TrafficCollectBestEff != nil {
 		s.TrafficCollectBestEff()
@@ -211,7 +211,7 @@ func (s *Store) RestoreBackup(archive string, assumeYes bool) error {
 	if err := os.MkdirAll(s.Paths.TmpDir, 0o755); err != nil {
 		return err
 	}
-	tempDir, err := os.MkdirTemp(s.Paths.TmpDir, "xrayctl-restore.*")
+	tempDir, err := os.MkdirTemp(s.Paths.TmpDir, "flubox-restore.*")
 	if err != nil {
 		return err
 	}
@@ -329,7 +329,7 @@ func (s *Store) RestoreBackup(archive string, assumeYes bool) error {
 	if err := platform.MakeRuntimeDir(filepath.Dir(certDir), 0755); err != nil {
 		return err
 	}
-	snapDir, err := os.MkdirTemp(filepath.Dir(certDir), ".xrayctl-restore-*")
+	snapDir, err := os.MkdirTemp(filepath.Dir(certDir), ".flubox-restore-*")
 	if err != nil {
 		return err
 	}

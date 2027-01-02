@@ -15,19 +15,19 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	httpproto "github.com/nulleaf/xrayctl/internal/protocol/http"
-	"github.com/nulleaf/xrayctl/internal/protocol/shadowsocks"
-	"github.com/nulleaf/xrayctl/internal/protocol/socks"
-	"github.com/nulleaf/xrayctl/internal/traffic"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	httpproto "github.com/nulleaf/flubox/internal/protocol/http"
+	"github.com/nulleaf/flubox/internal/protocol/shadowsocks"
+	"github.com/nulleaf/flubox/internal/protocol/socks"
+	"github.com/nulleaf/flubox/internal/traffic"
 )
 
 // Only the service manager is simulated. Each restart launches a new Xray
 // process and all requests, counter queries and rule checks use loopback.
 func TestRealScopedUserQuota(t *testing.T) {
-	bin := os.Getenv("XRAYCTL_REAL_XRAY_BIN")
+	bin := os.Getenv("FLUBOX_REAL_XRAY_BIN")
 	if bin == "" {
-		t.Skip("set XRAYCTL_REAL_XRAY_BIN to the scoped core")
+		t.Skip("set FLUBOX_REAL_XRAY_BIN to the scoped core")
 	}
 	t.Setenv("XRAY_BUF_SPLICE", "disable")
 	a, out, stderr := newTestApp(t)
@@ -190,9 +190,9 @@ func TestRealScopedUserQuota(t *testing.T) {
 // Compare raw payload bytes with the core's user counters before applying the
 // manager's two-leg multiplier. Neither fallback nor the relay is another user.
 func TestRealSingleAccounting(t *testing.T) {
-	bin := os.Getenv("XRAYCTL_REAL_XRAY_BIN")
+	bin := os.Getenv("FLUBOX_REAL_XRAY_BIN")
 	if bin == "" {
-		t.Skip("set XRAYCTL_REAL_XRAY_BIN to the scoped core")
+		t.Skip("set FLUBOX_REAL_XRAY_BIN to the scoped core")
 	}
 	t.Setenv("XRAY_BUF_SPLICE", "disable")
 	for _, mode := range []string{"fallback", "obfs"} {

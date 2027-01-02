@@ -9,17 +9,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/protocol/tsubasa"
-	wire "github.com/nulleaf/xrayctl/third_party/tsubasa"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/protocol/tsubasa"
+	wire "github.com/nulleaf/flubox/third_party/tsubasa"
 )
 
 // Rule-mode Android sends a raw IPv4 packet, with no preceding UDP OPEN.
 // Redirect the public resolver to a local stub in Xray, never on the host.
 func TestRealTsubasaRuleDNS(t *testing.T) {
-	bin := os.Getenv("XRAYCTL_REAL_XRAY_BIN")
+	bin := os.Getenv("FLUBOX_REAL_XRAY_BIN")
 	if bin == "" {
-		t.Skip("set XRAYCTL_REAL_XRAY_BIN")
+		t.Skip("set FLUBOX_REAL_XRAY_BIN")
 	}
 	for _, host := range []string{"127.0.0.1", "::1"} {
 		t.Run(host, func(t *testing.T) {

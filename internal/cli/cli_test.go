@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 func newTestApp(t *testing.T) (*App, *bytes.Buffer, *bytes.Buffer) {
@@ -19,8 +19,8 @@ func newTestApp(t *testing.T) (*App, *bytes.Buffer, *bytes.Buffer) {
 	cfgDir := filepath.Join(dir, "etc")
 	paths := &config.Paths{
 		ConfigDir: cfgDir, ConfigFile: filepath.Join(cfgDir, "config.json"),
-		MetaFile: filepath.Join(cfgDir, "xrayctl.meta.json"), CertDir: filepath.Join(cfgDir, "certs"),
-		BackupDir: filepath.Join(dir, "backup"), BackupOwnershipFile: filepath.Join(dir, "backup", ".xrayctl-owned"),
+		MetaFile: filepath.Join(cfgDir, "flubox.meta.json"), CertDir: filepath.Join(cfgDir, "certs"),
+		BackupDir: filepath.Join(dir, "backup"), BackupOwnershipFile: filepath.Join(dir, "backup", ".flubox-owned"),
 		TrafficFile: filepath.Join(dir, "lib", "traffic.json"), TrafficLock: filepath.Join(dir, "traffic.lock"),
 		LockFile: filepath.Join(dir, "lock"), TmpDir: dir, XrayBin: filepath.Join(dir, "no-xray"),
 		ServiceName: "xray", PlatformOverride: "systemd", Testing: true,
@@ -132,7 +132,7 @@ func TestSingleErrorReporting(t *testing.T) {
 			t.Fatal(err)
 		}
 		cfg, _ := app.Store.ReadConfig()
-		cfg["xrayctlUserStats"] = map[string]any{"enabled": true}
+		cfg["fluboxUserStats"] = map[string]any{"enabled": true}
 		cfg["inbounds"] = []any{
 			map[string]any{
 				"tag":      "sk1",

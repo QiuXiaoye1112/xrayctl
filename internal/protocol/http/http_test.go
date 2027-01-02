@@ -3,7 +3,7 @@ package http
 import (
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/jsonx"
 )
 
 func TestBuilderMatchesFixture(t *testing.T) {

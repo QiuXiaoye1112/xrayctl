@@ -11,8 +11,8 @@ import (
 
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/protocol/frontend"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/protocol/frontend"
 	wire "github.com/sagernet/sing-anytls"
 	"github.com/sagernet/sing-vmess/vless"
 	"github.com/sagernet/sing/common/auth"

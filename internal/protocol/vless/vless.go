@@ -5,9 +5,9 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 type vlessProtocol struct{ protocol.BaseProtocol }
@@ -221,7 +221,7 @@ func (vlessProtocol) RotateCredential(ctx *protocol.ClientContext) (string, func
 			if !ok {
 				continue
 			}
-			cur := jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email"))
+			cur := jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email"))
 			if cur == label {
 				c["id"] = val
 			}
@@ -346,7 +346,7 @@ func (vlessProtocol) ShareLinks(ctx *protocol.ShareContext) (bool, string, []pro
 		if !ok {
 			continue
 		}
-		label := jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email"))
+		label := jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email"))
 		if ctx.Filter != "" && label != ctx.Filter {
 			continue
 		}

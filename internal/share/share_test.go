@@ -7,19 +7,19 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/inbound"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol/builtin"
-	httpproto "github.com/nulleaf/xrayctl/internal/protocol/http"
-	"github.com/nulleaf/xrayctl/internal/protocol/hysteria2"
-	"github.com/nulleaf/xrayctl/internal/protocol/shadowsocks"
-	"github.com/nulleaf/xrayctl/internal/protocol/socks"
-	"github.com/nulleaf/xrayctl/internal/protocol/tsubasa"
-	"github.com/nulleaf/xrayctl/internal/protocol/vless"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/inbound"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol/builtin"
+	httpproto "github.com/nulleaf/flubox/internal/protocol/http"
+	"github.com/nulleaf/flubox/internal/protocol/hysteria2"
+	"github.com/nulleaf/flubox/internal/protocol/shadowsocks"
+	"github.com/nulleaf/flubox/internal/protocol/socks"
+	"github.com/nulleaf/flubox/internal/protocol/tsubasa"
+	"github.com/nulleaf/flubox/internal/protocol/vless"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 func TestShareLinksAllProtocolsAndSubscription(t *testing.T) {
@@ -27,7 +27,7 @@ func TestShareLinksAllProtocolsAndSubscription(t *testing.T) {
 	cfgDir := filepath.Join(dir, "etc")
 	paths := &config.Paths{
 		ConfigDir: cfgDir, ConfigFile: filepath.Join(cfgDir, "config.json"),
-		MetaFile: filepath.Join(cfgDir, "xrayctl.meta.json"), LockFile: filepath.Join(dir, "lock"),
+		MetaFile: filepath.Join(cfgDir, "flubox.meta.json"), LockFile: filepath.Join(dir, "lock"),
 		LogDir: filepath.Join(dir, "log"), TmpDir: dir, ServiceName: "xray", PlatformOverride: "systemd", Testing: true,
 	}
 	var out bytes.Buffer

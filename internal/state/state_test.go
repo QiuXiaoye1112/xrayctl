@@ -17,13 +17,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	httpproto "github.com/nulleaf/xrayctl/internal/protocol/http"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol"
+	httpproto "github.com/nulleaf/flubox/internal/protocol/http"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 func newTestStore(t *testing.T) (*Store, *extension.Registry) {
@@ -33,14 +33,14 @@ func newTestStore(t *testing.T) (*Store, *extension.Registry) {
 	paths := &config.Paths{
 		ConfigDir:           cfgDir,
 		ConfigFile:          filepath.Join(cfgDir, "config.json"),
-		MetaFile:            filepath.Join(cfgDir, "xrayctl.meta.json"),
+		MetaFile:            filepath.Join(cfgDir, "flubox.meta.json"),
 		CertDir:             filepath.Join(cfgDir, "certs"),
 		LogDir:              filepath.Join(dir, "log"),
 		BackupDir:           filepath.Join(dir, "backup"),
-		BackupOwnershipFile: filepath.Join(dir, "backup", ".xrayctl-owned"),
+		BackupOwnershipFile: filepath.Join(dir, "backup", ".flubox-owned"),
 		TrafficFile:         filepath.Join(dir, "lib", "traffic.json"),
 		TrafficLock:         filepath.Join(dir, "traffic.lock"),
-		LockFile:            filepath.Join(dir, "xrayctl.lock"),
+		LockFile:            filepath.Join(dir, "flubox.lock"),
 		TmpDir:              dir,
 		XrayBin:             filepath.Join(dir, "no-xray"),
 		ServiceName:         "xray",
@@ -242,7 +242,7 @@ func TestCommitSetsTrafficLockHeld(t *testing.T) {
 	}
 	cfg, _ := s.ReadConfig()
 	cand := jsonx.Clone(cfg)
-	cand["xrayctlUserStats"] = map[string]any{"enabled": true}
+	cand["fluboxUserStats"] = map[string]any{"enabled": true}
 	if err := s.Commit(cand, nil); err != nil {
 		t.Fatalf("Commit: %v", err)
 	}

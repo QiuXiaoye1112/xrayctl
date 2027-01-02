@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 // LocalIP describes a detected local interface address.

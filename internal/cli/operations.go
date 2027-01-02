@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 // extra runs under the same management lock as the original subcommands.
@@ -17,7 +17,7 @@ func (a *App) extra(cmd string, args []string) (bool, error) {
 	t := a.Term
 	p := args[1:]
 	key := cmd + " " + args[0]
-	bad := fmt.Errorf("参数不完整或冲突，查看 xrayctl %s --help", key)
+	bad := fmt.Errorf("参数不完整或冲突，查看 flubox %s --help", key)
 	if t.Batch != nil && t.Batch.JSON {
 		switch key {
 		case "inbound list", "outbound list", "client list":
@@ -264,7 +264,7 @@ func (a *App) template(op string, p []string) error {
 			return json.NewEncoder(a.Term.Out).Encode(m.UserTemplateBindings(p[0], id))
 		}
 	}
-	return errors.New("模板参数错误，查看 xrayctl outbound template --help")
+	return errors.New("模板参数错误，查看 flubox outbound template --help")
 }
 
 // inventory returns machine-readable summaries without credentials.

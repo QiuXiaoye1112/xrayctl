@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol/builtin"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol/builtin"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 func TestSetupRuntimeAccessParentDirMode(t *testing.T) {
@@ -24,7 +24,7 @@ func TestSetupRuntimeAccessParentDirMode(t *testing.T) {
 	paths := &config.Paths{
 		ConfigDir:          cfgDir,
 		ConfigFile:         filepath.Join(cfgDir, "config.json"),
-		MetaFile:           filepath.Join(cfgDir, "xrayctl.meta.json"),
+		MetaFile:           filepath.Join(cfgDir, "flubox.meta.json"),
 		CertDir:            filepath.Join(cfgDir, "certs"),
 		LogDir:             logDir,
 		LockFile:           filepath.Join(base, "lock"),

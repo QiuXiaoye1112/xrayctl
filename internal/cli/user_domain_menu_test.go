@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/jsonx"
 )
 
 func TestUserDomainMenu(t *testing.T) {
@@ -49,7 +49,7 @@ func TestUserDomainMenu(t *testing.T) {
 				t.Errorf("missing %q:\n%s", word, s)
 			}
 		}
-		for _, word := range append(avoid, "xrayctl-user-domain:", "other.example", "public.example", "5) 查看全部规则") {
+		for _, word := range append(avoid, "flubox-user-domain:", "other.example", "public.example", "5) 查看全部规则") {
 			if strings.Contains(s, word) {
 				t.Errorf("unexpected %q:\n%s", word, s)
 			}

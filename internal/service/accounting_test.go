@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/platform"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/platform"
 )
 
 type reloadRecorder struct {
@@ -40,12 +40,12 @@ func TestAccountingServiceEnvironment(t *testing.T) {
 			t.Fatalf("%s: %s, %v", path, data, err)
 		}
 	}
-	verify(filepath.Join(dir, "20-xrayctl-access.conf"), "[Service]\nSupplementaryGroups=testgroup\nEnvironment=XRAY_BUF_SPLICE=disable\n")
+	verify(filepath.Join(dir, "20-flubox-access.conf"), "[Service]\nSupplementaryGroups=testgroup\nEnvironment=XRAY_BUF_SPLICE=disable\n")
 	if r.calls != 1 {
 		t.Fatal("unexpected reload count", r.calls)
 	}
 	p.PlatformOverride = "openrc"
-	for _, script := range []string{"#!/sbin/openrc-run\n# local service\n", "#!/sbin/openrc-run\ndescription=\"Xray Service managed by xrayctl\"\nexport XRAY_BUF_SPLICE=enable\n"} {
+	for _, script := range []string{"#!/sbin/openrc-run\n# local service\n", "#!/sbin/openrc-run\ndescription=\"Xray Service managed by flubox\"\nexport XRAY_BUF_SPLICE=enable\n"} {
 		if err := os.WriteFile(p.OpenRCService, []byte(script), 0755); err != nil {
 			t.Fatal(err)
 		}

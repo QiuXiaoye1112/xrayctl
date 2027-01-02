@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/jsonx"
 )
 
 func AccountShareLinks(scheme string, settings map[string]any, ctx *ShareContext) (bool, string, []ShareEntry, error) {

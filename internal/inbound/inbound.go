@@ -13,14 +13,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/ui"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/ui"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 // SelectFilter constrains SelectInbound without hardcoding protocol names.
@@ -753,13 +753,13 @@ func (m *Manager) Rename(oldTag, newTag string) error {
 			r["inboundTag"] = newTag
 		}
 		rt := jsonx.String(r, "ruleTag")
-		if rt == "xrayctl-outbound:"+oldTag {
-			r["ruleTag"] = "xrayctl-outbound:" + newTag
-		} else if strings.HasPrefix(rt, "xrayctl-user-limit:xctl:") {
+		if rt == "flubox-outbound:"+oldTag {
+			r["ruleTag"] = "flubox-outbound:" + newTag
+		} else if strings.HasPrefix(rt, "flubox-user-limit:xctl:") {
 			inbTags := jsonx.StringSlice(r, "inboundTag")
 			users := jsonx.StringSlice(r, "user")
 			if len(inbTags) == 1 && inbTags[0] == newTag && len(users) == 1 {
-				r["ruleTag"] = "xrayctl-user-limit:xctl:" + base64.StdEncoding.EncodeToString([]byte(newTag)) + ":" + base64.StdEncoding.EncodeToString([]byte(users[0]))
+				r["ruleTag"] = "flubox-user-limit:xctl:" + base64.StdEncoding.EncodeToString([]byte(newTag)) + ":" + base64.StdEncoding.EncodeToString([]byte(users[0]))
 			}
 		}
 	}
@@ -1067,7 +1067,7 @@ func (m *Manager) Delete(tag string, assumeYes bool) error {
 	}
 	candidate["inbounds"] = keptInbounds
 
-	ruleTag := "xrayctl-outbound:" + tag
+	ruleTag := "flubox-outbound:" + tag
 	routing := jsonx.EnsureMap(candidate, "routing")
 	var keptRules []any
 	for _, raw := range jsonx.Slice(routing, "rules") {
@@ -1143,7 +1143,7 @@ func (m *Manager) PublicHostForTag(tag string) (string, error) {
 		if m.Term.IsTTY {
 			return m.PromptInboundIP("选择分享链接使用的本机")
 		}
-		return "", fmt.Errorf("缺少客户端连接地址。请在入站 %s 的「修改入站信息」中设置，或指定 XRAYCTL_PUBLIC_HOST。", tag)
+		return "", fmt.Errorf("缺少客户端连接地址。请在入站 %s 的「修改入站信息」中设置，或指定 FLUBOX_PUBLIC_HOST。", tag)
 	}
 	return host, nil
 }

@@ -5,13 +5,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/protocol/frontend"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/protocol/frontend"
 )
 
 func fixture() object {
-	return Build("node", "::1", 8443, 17890, "cert", "key", "any.test", object{"email": "internal-id", "xrayctlLabel": "alice", "id": "123e4567-e89b-12d3-a456-426614174001", "auth": "a+b:@ /?"})
+	return Build("node", "::1", 8443, 17890, "cert", "key", "any.test", object{"email": "internal-id", "fluboxLabel": "alice", "id": "123e4567-e89b-12d3-a456-426614174001", "auth": "a+b:@ /?"})
 }
 
 func TestBackendRoundTripAndShare(t *testing.T) {
@@ -67,9 +67,9 @@ func TestBackendRoundTripAndShare(t *testing.T) {
 }
 
 func TestRejectAmbiguousUsers(t *testing.T) {
-	for _, key := range []string{"auth", "id", "email", "xrayctlLabel"} {
+	for _, key := range []string{"auth", "id", "email", "fluboxLabel"} {
 		in := fixture()
-		other := object{"email": "another-id", "xrayctlLabel": "bob", "id": "123e4567-e89b-12d3-a456-426614174002", "auth": "second"}
+		other := object{"email": "another-id", "fluboxLabel": "bob", "id": "123e4567-e89b-12d3-a456-426614174002", "auth": "second"}
 		other[key] = frontend.Clients(in)[0].(object)[key]
 		jsonx.Map(in, "settings")["clients"] = append(frontend.Clients(in), other)
 		if NewProtocol().ValidateInbound(in) == nil {

@@ -9,26 +9,24 @@ import (
 
 // Build-time metadata overridden via -ldflags.
 var (
-	Version = "1.2.6"
+	Version = "2.0.0"
 	Commit  = "development"
 )
 
 // Core pinned release constants matching the repository baseline.
 const (
 	XrayCorePinnedVersion = "26.6.27"
-	XrayScopedURL         = "https://github.com/nulleaf/xrayctl/releases/download/xray-scoped-v26.6.27-r2/xray-linux-amd64"
-	XrayScopedSHA256      = "6b7f31ec10d1a530d3f9ebfd0eedfc5ad07655ffb95bf9f7c9e205f5de711784"
-	OfficialInstallerURL  = "https://github.com/XTLS/Xray-install/raw/main/install-release.sh"
-	XrayReleaseBase       = "https://github.com/XTLS/Xray-core/releases/download"
-	BackupOwnershipMagic  = "xrayctl-backup-directory-v1"
+	XrayScopedURL         = "https://github.com/nulleaf/flubox/releases/download/xray-scoped-v26.6.27-r3/xray-linux-amd64"
+	XrayScopedSHA256      = "07f328b63bbc2e71f8358ac4ab9a65c4d2ac0253778396881bd9a214e8eb3b3b"
+	BackupOwnershipMagic  = "flubox-backup-directory-v1"
 	DefaultCollectSecs    = 60
 	DefaultCertLockWait   = 300
 	RepoOwner             = "nulleaf"
-	RepoName              = "xrayctl"
+	RepoName              = "flubox"
 )
 
 // Paths holds all managed filesystem paths, unit names, and runtime ownership
-// settings. Values are loaded from the exact XRAYCTL_* environment overrides
+// settings. Values are loaded from the exact FLUBOX_* environment overrides
 // established by the Bash edition.
 type Paths struct {
 	XrayBin              string
@@ -100,101 +98,101 @@ func envIntOr(key string, fallback int) int {
 
 // LoadFromEnv constructs Paths from the current process environment.
 func LoadFromEnv() *Paths {
-	configDir := envOr("XRAYCTL_CONFIG_DIR", "/usr/local/etc/xray")
-	serviceName := envOr("XRAYCTL_SERVICE_NAME", "xray")
+	configDir := envOr("FLUBOX_CONFIG_DIR", "/etc/flubox")
+	serviceName := envOr("FLUBOX_SERVICE_NAME", "flubox-xray")
 	systemdUnit := serviceName + ".service"
-	backupDir := envOr("XRAYCTL_BACKUP_DIR", "/var/backups/xrayctl")
-	lockFile := envOr("XRAYCTL_LOCK_FILE", "/run/lock/xrayctl.lock")
-	testing := os.Getenv("XRAYCTL_TESTING") == "1"
+	backupDir := envOr("FLUBOX_BACKUP_DIR", "/var/backups/flubox")
+	lockFile := envOr("FLUBOX_LOCK_FILE", "/run/lock/flubox.lock")
+	testing := os.Getenv("FLUBOX_TESTING") == "1"
 
 	defaultCertLock := "/run/lock/certbot.lock"
 	if testing {
 		defaultCertLock = filepath.Join(filepath.Dir(lockFile), "certbot.lock")
 	}
 
-	certbotVenv := envOr("XRAYCTL_CERTBOT_VENV", "/opt/xrayctl/certbot")
-	trafficFile := envOr("XRAYCTL_TRAFFIC_FILE", "/var/lib/xrayctl/traffic.json")
-	trafficLock := envOr("XRAYCTL_TRAFFIC_LOCK", lockFile+".traffic")
+	certbotVenv := envOr("FLUBOX_CERTBOT_VENV", "/opt/flubox/certbot")
+	trafficFile := envOr("FLUBOX_TRAFFIC_FILE", "/var/lib/flubox/traffic.json")
+	trafficLock := envOr("FLUBOX_TRAFFIC_LOCK", lockFile+".traffic")
 
 	return &Paths{
-		XrayBin:              envOr("XRAYCTL_XRAY_BIN", "/usr/local/bin/xray"),
+		XrayBin:              envOr("FLUBOX_XRAY_BIN", "/usr/local/lib/flubox/xray"),
 		ConfigDir:            configDir,
-		ConfigFile:           envOr("XRAYCTL_CONFIG_FILE", filepath.Join(configDir, "config.json")),
-		MetaFile:             envOr("XRAYCTL_META_FILE", filepath.Join(configDir, "xrayctl.meta.json")),
-		CertDir:              envOr("XRAYCTL_CERT_DIR", filepath.Join(configDir, "certs")),
-		LogDir:               envOr("XRAYCTL_LOG_DIR", "/var/log/xray"),
-		XrayShareDir:         envOr("XRAYCTL_SHARE_DIR", "/usr/local/share/xray"),
+		ConfigFile:           envOr("FLUBOX_CONFIG_FILE", filepath.Join(configDir, "config.json")),
+		MetaFile:             envOr("FLUBOX_META_FILE", filepath.Join(configDir, "flubox.meta.json")),
+		CertDir:              envOr("FLUBOX_CERT_DIR", filepath.Join(configDir, "certs")),
+		LogDir:               envOr("FLUBOX_LOG_DIR", "/var/log/flubox"),
+		XrayShareDir:         envOr("FLUBOX_SHARE_DIR", "/usr/local/lib/flubox"),
 		BackupDir:            backupDir,
-		BackupOwnershipFile:  filepath.Join(backupDir, ".xrayctl-owned"),
+		BackupOwnershipFile:  filepath.Join(backupDir, ".flubox-owned"),
 		TrafficFile:          trafficFile,
 		TrafficLock:          trafficLock,
-		TrafficCollectSecs:   envIntOr("XRAYCTL_TRAFFIC_COLLECT_INTERVAL", DefaultCollectSecs),
-		TrafficNow:           os.Getenv("XRAYCTL_TRAFFIC_NOW"),
-		SystemdUnitDir:       envOr("XRAYCTL_SYSTEMD_UNIT_DIR", "/etc/systemd/system"),
-		OpenRCInitDir:        envOr("XRAYCTL_OPENRC_INIT_DIR", "/etc/init.d"),
-		QuickCommand:         envOr("XRAYCTL_COMMAND_PATH", "/usr/local/sbin/xrayctl"),
-		QuickSymlink:         envOr("XRAYCTL_SYMLINK_PATH", "/usr/local/bin/xrayctl"),
+		TrafficCollectSecs:   envIntOr("FLUBOX_TRAFFIC_COLLECT_INTERVAL", DefaultCollectSecs),
+		TrafficNow:           os.Getenv("FLUBOX_TRAFFIC_NOW"),
+		SystemdUnitDir:       envOr("FLUBOX_SYSTEMD_UNIT_DIR", "/etc/systemd/system"),
+		OpenRCInitDir:        envOr("FLUBOX_OPENRC_INIT_DIR", "/etc/init.d"),
+		QuickCommand:         envOr("FLUBOX_COMMAND_PATH", "/usr/local/sbin/flubox"),
+		QuickSymlink:         envOr("FLUBOX_SYMLINK_PATH", "/usr/local/bin/flubox"),
 		ServiceName:          serviceName,
 		SystemdUnit:          systemdUnit,
-		OpenRCService:        envOr("XRAYCTL_OPENRC_SERVICE", filepath.Join("/etc/init.d", serviceName)),
-		RuntimeOwner:         envOr("XRAYCTL_RUNTIME_OWNER", "root"),
-		RuntimeUser:          envOr("XRAYCTL_RUNTIME_USER", "xray"),
-		RuntimeGroup:         envOr("XRAYCTL_RUNTIME_GROUP", "xrayctl"),
-		SystemdOverrideDir:   envOr("XRAYCTL_SYSTEMD_OVERRIDE_DIR", filepath.Join("/etc/systemd/system", systemdUnit+".d")),
+		OpenRCService:        envOr("FLUBOX_OPENRC_SERVICE", filepath.Join("/etc/init.d", serviceName)),
+		RuntimeOwner:         envOr("FLUBOX_RUNTIME_OWNER", "root"),
+		RuntimeUser:          envOr("FLUBOX_RUNTIME_USER", "flubox"),
+		RuntimeGroup:         envOr("FLUBOX_RUNTIME_GROUP", "flubox"),
+		SystemdOverrideDir:   envOr("FLUBOX_SYSTEMD_OVERRIDE_DIR", filepath.Join("/etc/systemd/system", systemdUnit+".d")),
 		LockFile:             lockFile,
-		TmpDir:               envOr("XRAYCTL_TMP_DIR", "/var/tmp"),
-		ObfsServerBin:        envOr("XRAYCTL_OBFS_SERVER_BIN", "/usr/local/bin/xrayctl-obfs"),
-		ObfsUDPConfig:        envOr("XRAYCTL_OBFS_UDP_CONFIG", filepath.Join(configDir, "obfs-udp.json")),
-		BBRConfig:            envOr("XRAYCTL_BBR_CONFIG", "/etc/sysctl.d/99-xrayctl-bbr.conf"),
-		SbctlBBRConfig:       envOr("XRAYCTL_SBCTL_BBR_CONFIG", "/etc/sysctl.d/99-sbctl-bbr.conf"),
+		TmpDir:               envOr("FLUBOX_TMP_DIR", "/var/tmp"),
+		ObfsServerBin:        envOr("FLUBOX_OBFS_SERVER_BIN", "/usr/local/bin/flubox-obfs"),
+		ObfsUDPConfig:        envOr("FLUBOX_OBFS_UDP_CONFIG", filepath.Join(configDir, "obfs-udp.json")),
+		BBRConfig:            envOr("FLUBOX_BBR_CONFIG", "/etc/sysctl.d/99-flubox-bbr.conf"),
+		SbctlBBRConfig:       envOr("FLUBOX_SBCTL_BBR_CONFIG", "/etc/sysctl.d/99-sbctl-bbr.conf"),
 		CertbotVenv:          certbotVenv,
 		CertbotBin:           filepath.Join(certbotVenv, "bin", "certbot"),
-		CertbotConfigDir:     envOr("XRAYCTL_CERTBOT_CONFIG_DIR", "/var/lib/xrayctl/letsencrypt"),
-		CertbotWorkDir:       envOr("XRAYCTL_CERTBOT_WORK_DIR", "/var/lib/xrayctl/certbot-work"),
-		CertbotLogsDir:       envOr("XRAYCTL_CERTBOT_LOGS_DIR", "/var/log/xrayctl/certbot"),
-		CertbotSharedLock:    envOr("XRAYCTL_CERTBOT_SHARED_LOCK", defaultCertLock),
-		CertbotSharedWaitSec: envIntOr("XRAYCTL_CERTBOT_SHARED_LOCK_WAIT", DefaultCertLockWait),
-		CloudflareINI:        envOr("XRAYCTL_CLOUDFLARE_INI", "/etc/xrayctl/cloudflare.ini"),
-		CertRenewHook:        envOr("XRAYCTL_CERT_RENEW_HOOK", "/etc/periodic/hourly/xrayctl-certbot-renew"),
-		PublicHost:           os.Getenv("XRAYCTL_PUBLIC_HOST"),
-		PlatformOverride:     os.Getenv("XRAYCTL_PLATFORM"),
+		CertbotConfigDir:     envOr("FLUBOX_CERTBOT_CONFIG_DIR", "/var/lib/flubox/letsencrypt"),
+		CertbotWorkDir:       envOr("FLUBOX_CERTBOT_WORK_DIR", "/var/lib/flubox/certbot-work"),
+		CertbotLogsDir:       envOr("FLUBOX_CERTBOT_LOGS_DIR", "/var/log/flubox/certbot"),
+		CertbotSharedLock:    envOr("FLUBOX_CERTBOT_SHARED_LOCK", defaultCertLock),
+		CertbotSharedWaitSec: envIntOr("FLUBOX_CERTBOT_SHARED_LOCK_WAIT", DefaultCertLockWait),
+		CloudflareINI:        envOr("FLUBOX_CLOUDFLARE_INI", "/etc/flubox/cloudflare.ini"),
+		CertRenewHook:        envOr("FLUBOX_CERT_RENEW_HOOK", "/etc/periodic/hourly/flubox-certbot-renew"),
+		PublicHost:           os.Getenv("FLUBOX_PUBLIC_HOST"),
+		PlatformOverride:     os.Getenv("FLUBOX_PLATFORM"),
 		Testing:              testing,
-		BinaryDownloadURL:    envOr("XRAYCTL_BINARY_URL", os.Getenv("XRAYCTL_SCRIPT_URL")),
-		AptTimeoutSecs:       envIntOr("XRAYCTL_APT_TIMEOUT", 180),
-		AptForceIPv4:         envOr("XRAYCTL_APT_FORCE_IPV4", "auto"),
-		CertbotAccount:       os.Getenv("XRAYCTL_CERTBOT_ACCOUNT"),
+		BinaryDownloadURL:    envOr("FLUBOX_BINARY_URL", os.Getenv("FLUBOX_SCRIPT_URL")),
+		AptTimeoutSecs:       envIntOr("FLUBOX_APT_TIMEOUT", 180),
+		AptForceIPv4:         envOr("FLUBOX_APT_FORCE_IPV4", "auto"),
+		CertbotAccount:       os.Getenv("FLUBOX_CERTBOT_ACCOUNT"),
 	}
 }
 
 // TrafficSystemdService returns the systemd collector service unit path.
 func (p *Paths) TrafficSystemdService() string {
-	return filepath.Join(p.SystemdUnitDir, "xrayctl-traffic-collect.service")
+	return filepath.Join(p.SystemdUnitDir, "flubox-traffic-collect.service")
 }
 
 // TrafficSystemdTimer returns the systemd collector timer unit path.
 func (p *Paths) TrafficSystemdTimer() string {
-	return filepath.Join(p.SystemdUnitDir, "xrayctl-traffic-collect.timer")
+	return filepath.Join(p.SystemdUnitDir, "flubox-traffic-collect.timer")
 }
 
 // TrafficOpenRCService returns the OpenRC collector service path.
 func (p *Paths) TrafficOpenRCService() string {
-	return filepath.Join(p.OpenRCInitDir, "xrayctl-traffic-collect")
+	return filepath.Join(p.OpenRCInitDir, "flubox-traffic-collect")
 }
 
 // CertRenewSystemdService returns the certbot renewal service unit path.
 func (p *Paths) CertRenewSystemdService() string {
-	return filepath.Join(p.SystemdUnitDir, "xrayctl-certbot-renew.service")
+	return filepath.Join(p.SystemdUnitDir, "flubox-certbot-renew.service")
 }
 
 // CertRenewSystemdTimer returns the certbot renewal timer unit path.
 func (p *Paths) CertRenewSystemdTimer() string {
-	return filepath.Join(p.SystemdUnitDir, "xrayctl-certbot-renew.timer")
+	return filepath.Join(p.SystemdUnitDir, "flubox-certbot-renew.timer")
 }
 
 // VersionString formats the CLI version string matching baseline format.
 func VersionString() string {
 	if Commit == "" || Commit == "development" || Commit == "release" {
-		return "xrayctl " + Version
+		return "flubox " + Version
 	}
-	return "xrayctl " + Version + " (commit " + Commit + ")"
+	return "flubox " + Version + " (commit " + Commit + ")"
 }

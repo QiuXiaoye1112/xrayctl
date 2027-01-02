@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/jsonx"
 )
 
 // Registry stores all registered Protocol implementations in deterministic order.
@@ -160,8 +160,8 @@ func (r *Registry) ExtractUsers(inbound map[string]any) []AuthUser {
 				continue
 			}
 			email := jsonx.String(m, "email")
-			_, hasLabel := m["xrayctlLabel"]
-			label := jsonx.String(m, "xrayctlLabel")
+			_, hasLabel := m["fluboxLabel"]
+			label := jsonx.String(m, "fluboxLabel")
 			if label == "" {
 				label = email
 			}
@@ -170,7 +170,7 @@ func (r *Registry) ExtractUsers(inbound map[string]any) []AuthUser {
 				ID:              email,
 				RawID:           email,
 				Label:           label,
-				HasManagedLabel: hasLabel && m["xrayctlLabel"] != nil,
+				HasManagedLabel: hasLabel && m["fluboxLabel"] != nil,
 				Model:           UserModelClients,
 				Level:           lvl,
 			})

@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 // SS2022Method is the only supported Shadowsocks cipher.
@@ -185,7 +185,7 @@ func BuildObfsMeta(tag, obfsHost, listen string, port, localPort int, dualStack 
 		"listen":    listen,
 		"port":      port,
 		"localPort": localPort,
-		"service":   "xrayctl-obfs-" + tag,
+		"service":   "flubox-obfs-" + tag,
 	}
 	if dualStack {
 		m["dualStack"] = true
@@ -363,7 +363,7 @@ func (shadowsocksProtocol) RotateCredential(ctx *protocol.ClientContext) (string
 			if !ok {
 				continue
 			}
-			cur := jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email"))
+			cur := jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email"))
 			if cur == label {
 				c["password"] = val
 			}
@@ -377,7 +377,7 @@ func (shadowsocksProtocol) CanDeleteClient(inbound map[string]any, label string)
 		if !ok {
 			continue
 		}
-		if jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email")) != label {
+		if jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email")) != label {
 			return nil
 		}
 	}
@@ -424,7 +424,7 @@ func (shadowsocksProtocol) ShareLinks(ctx *protocol.ShareContext) (bool, string,
 		if !ok {
 			continue
 		}
-		label := jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email"))
+		label := jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email"))
 		if ctx.Filter != "" && label != ctx.Filter {
 			continue
 		}

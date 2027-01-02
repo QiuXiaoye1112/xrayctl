@@ -121,7 +121,7 @@ func TestRestartFailuresReported(t *testing.T) {
 			} else {
 				err = s.RestoreBackup(archive, true)
 				checkContents(t, key, "live")
-				matches, _ := filepath.Glob(filepath.Join(s.Paths.ConfigDir, ".xrayctl-restore-*", "file-0"))
+				matches, _ := filepath.Glob(filepath.Join(s.Paths.ConfigDir, ".flubox-restore-*", "file-0"))
 				if len(matches) != 1 {
 					t.Fatalf("missing recovery snapshot: %v", matches)
 				}

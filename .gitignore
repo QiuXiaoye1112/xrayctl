@@ -1,6 +1,6 @@
 
 /dist/xray-scoped
-/dist/xrayctl
-/dist/xrayctl-*
+/dist/flubox
+/dist/flubox-*
 /dist/SHA256SUMS
-/xrayctl
+/flubox

@@ -6,9 +6,9 @@ import (
 	"net"
 	"strings"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/validate"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/validate"
 )
 
 type Profile struct {
@@ -19,7 +19,7 @@ type Profile struct {
 
 func Clients(in object) []any { return jsonx.Slice(jsonx.Map(in, "settings"), "clients") }
 
-func Label(c object) string { return jsonx.StringOr(c, "xrayctlLabel", jsonx.String(c, "email")) }
+func Label(c object) string { return jsonx.StringOr(c, "fluboxLabel", jsonx.String(c, "email")) }
 
 func (p Profile) ValidateInbound(in object) error {
 	port, _ := jsonx.Int(in, "port")

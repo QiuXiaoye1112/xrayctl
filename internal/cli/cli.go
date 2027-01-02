@@ -13,26 +13,26 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/nulleaf/xrayctl/internal/cert"
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/extension"
-	"github.com/nulleaf/xrayctl/internal/inbound"
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/outbound"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/protocol"
-	"github.com/nulleaf/xrayctl/internal/protocol/anytls"
-	"github.com/nulleaf/xrayctl/internal/protocol/builtin"
-	"github.com/nulleaf/xrayctl/internal/protocol/hysteria2"
-	"github.com/nulleaf/xrayctl/internal/protocol/naive"
-	"github.com/nulleaf/xrayctl/internal/protocol/shadowsocks"
-	"github.com/nulleaf/xrayctl/internal/protocol/tsubasa"
-	"github.com/nulleaf/xrayctl/internal/service"
-	"github.com/nulleaf/xrayctl/internal/share"
-	"github.com/nulleaf/xrayctl/internal/state"
-	"github.com/nulleaf/xrayctl/internal/traffic"
-	"github.com/nulleaf/xrayctl/internal/ui"
-	"github.com/nulleaf/xrayctl/internal/uninstall"
+	"github.com/nulleaf/flubox/internal/cert"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/extension"
+	"github.com/nulleaf/flubox/internal/inbound"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/outbound"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/protocol"
+	"github.com/nulleaf/flubox/internal/protocol/anytls"
+	"github.com/nulleaf/flubox/internal/protocol/builtin"
+	"github.com/nulleaf/flubox/internal/protocol/hysteria2"
+	"github.com/nulleaf/flubox/internal/protocol/naive"
+	"github.com/nulleaf/flubox/internal/protocol/shadowsocks"
+	"github.com/nulleaf/flubox/internal/protocol/tsubasa"
+	"github.com/nulleaf/flubox/internal/service"
+	"github.com/nulleaf/flubox/internal/share"
+	"github.com/nulleaf/flubox/internal/state"
+	"github.com/nulleaf/flubox/internal/traffic"
+	"github.com/nulleaf/flubox/internal/ui"
+	"github.com/nulleaf/flubox/internal/uninstall"
 )
 
 // App wires all managers, protocol registry, and extension registry together.
@@ -55,7 +55,7 @@ type App struct {
 	Uninstall *uninstall.Manager
 }
 
-// NewApp creates a fully wired xrayctl application instance.
+// NewApp creates a fully wired flubox application instance.
 func NewApp(paths *config.Paths, plat *platform.Manager, term *ui.Terminal) *App {
 	if paths == nil {
 		paths = config.LoadFromEnv()
@@ -481,7 +481,7 @@ func (a *App) dispatchOutbound(args []string, fail func(error) int) int {
 			return fail(a.Outbound.UserDefaultUnset(arg(2), arg(3)))
 		case "restore", "inherit":
 			if len(args) > 5 {
-				a.Term.Error("用法：xrayctl outbound user restore <入站> <用户> [--yes]")
+				a.Term.Error("用法：flubox outbound user restore <入站> <用户> [--yes]")
 				return 1
 			}
 			flagArg := arg(4)
@@ -539,7 +539,7 @@ func (a *App) dispatchClient(args []string, fail func(error) int) int {
 		return fail(a.Inbound.RenameClient(arg(1), arg(2), arg(3)))
 	case "rotate", "reset":
 		if len(args) > 4 {
-			a.Term.Error("用法：xrayctl client rotate [入站] [用户] [--yes]")
+			a.Term.Error("用法：flubox client rotate [入站] [用户] [--yes]")
 			return 1
 		}
 		flagArg := arg(3)

@@ -1,4 +1,4 @@
-name: Publish xrayctl
+name: Publish FluBox
 on:
   push:
     tags: ['v[0-9]*']
@@ -25,15 +25,15 @@ jobs:
           set -Eeuo pipefail
           version="${GITHUB_REF_NAME#v}"
           [[ $version =~ ^[0-9]+([.][0-9]+)+$ ]]
-          XRAYCTL_BUILD_COMMIT=release bash scripts/build.sh --release
-          [[ $(./dist/xrayctl-linux-amd64 version) == "xrayctl $version" ]]
+          FLUBOX_BUILD_COMMIT=release bash scripts/build.sh --release
+          [[ $(./dist/flubox-linux-amd64 version) == "flubox $version" ]]
           # Include the corresponding dependency sources and license notices.
-          src="$RUNNER_TEMP/xrayctl-$version"
+          src="$RUNNER_TEMP/flubox-$version"
           mkdir -p "$src"
           git archive HEAD | tar -x -C "$src"
           go mod vendor -o "$src/vendor"
-          (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/xrayctl-$version.zip" "xrayctl-$version")
+          (cd "$RUNNER_TEMP" && zip -qr "$GITHUB_WORKSPACE/dist/flubox-$version.zip" "flubox-$version")
           cd dist
-          sha256sum xrayctl-linux-amd64 "xrayctl-$version.zip" >SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "xrayctl $version" --notes-file "../.github/releases/$GITHUB_REF_NAME.md" \
-            xrayctl-linux-amd64 "xrayctl-$version.zip" SHA256SUMS
+          sha256sum flubox-linux-amd64 "flubox-$version.zip" >SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest --title "FluBox $version" --notes-file "../.github/releases/$GITHUB_REF_NAME.md" \
+            flubox-linux-amd64 "flubox-$version.zip" SHA256SUMS

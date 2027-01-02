@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 func TestManualCoverage(t *testing.T) {
@@ -35,7 +35,7 @@ func TestManualCoverage(t *testing.T) {
 		if detail != run(h.path+" --help") {
 			t.Fatalf("inconsistent help for %s", h.path)
 		}
-		for _, piece := range []string{h.usage(), h.detail, "示例\n  xrayctl " + h.path} {
+		for _, piece := range []string{h.usage(), h.detail, "示例\n  flubox " + h.path} {
 			if !strings.Contains(detail, piece) || !strings.Contains(full, piece) {
 				t.Errorf("missing %s in %s", piece, h.path)
 			}

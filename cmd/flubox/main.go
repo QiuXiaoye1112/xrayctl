@@ -3,10 +3,10 @@ package main
 import (
 	"os"
 
-	"github.com/nulleaf/xrayctl/internal/cli"
-	"github.com/nulleaf/xrayctl/internal/config"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/cli"
+	"github.com/nulleaf/flubox/internal/config"
+	"github.com/nulleaf/flubox/internal/platform"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 func main() {

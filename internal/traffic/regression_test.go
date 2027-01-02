@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/nulleaf/xrayctl/internal/jsonx"
-	"github.com/nulleaf/xrayctl/internal/platform"
-	httpproto "github.com/nulleaf/xrayctl/internal/protocol/http"
-	"github.com/nulleaf/xrayctl/internal/protocol/socks"
-	"github.com/nulleaf/xrayctl/internal/protocol/vless"
+	"github.com/nulleaf/flubox/internal/jsonx"
+	"github.com/nulleaf/flubox/internal/platform"
+	httpproto "github.com/nulleaf/flubox/internal/protocol/http"
+	"github.com/nulleaf/flubox/internal/protocol/socks"
+	"github.com/nulleaf/flubox/internal/protocol/vless"
 )
 
 func TestStatsRejectMalformedResponses(t *testing.T) {
@@ -272,7 +272,7 @@ func (r *collectorRunner) Run(_ context.Context, name string, args ...string) (p
 			r.started++
 		}
 	case r.manager.Paths.XrayBin:
-		res.Stdout = "Xray xctl-scoped-v1 test"
+		res.Stdout = "Xray flubox-scoped-v1 test"
 	default:
 		return res, fmt.Errorf("unexpected command %s", name)
 	}
@@ -352,13 +352,13 @@ func TestLegacyTrafficCleanupPreservesQuotaAndForeignRules(t *testing.T) {
 	if err := m.WriteTrafficAtomic(doc); err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{`{}`, `{"nftables":[{"rule":{"comment":"other"}}]}`, `{"nftables":[{"rule":{"comment":"xrayctl-traffic:count:a"}},{"rule":{}}]}`} {
+	for _, table := range []string{`{}`, `{"nftables":[{"rule":{"comment":"other"}}]}`, `{"nftables":[{"rule":{"comment":"flubox-traffic:count:a"}},{"rule":{}}]}`} {
 		r.table = table
 		if m.CleanupLegacyRules() == nil || r.deletes != 0 {
 			t.Fatalf("accepted %s", table)
 		}
 	}
-	r.table = `{"nftables":[{"rule":{"comment":"xrayctl-traffic:count:a"}}]}`
+	r.table = `{"nftables":[{"rule":{"comment":"flubox-traffic:count:a"}}]}`
 	for range 2 {
 		if err := m.CleanupLegacyRules(); err != nil {
 			t.Fatal(err)
@@ -460,7 +460,7 @@ func TestAutomaticStatsSetupAndConflictingAPI(t *testing.T) {
 		}
 	}
 	cfg, err = s.ReadConfig()
-	if err != nil || setups != 1 || !m.ManagedConfig() || !strings.HasPrefix(m.UserID(cfg, "first", "alice"), "xrayctl-user-") {
+	if err != nil || setups != 1 || !m.ManagedConfig() || !strings.HasPrefix(m.UserID(cfg, "first", "alice"), "flubox-user-") {
 		t.Fatalf("setups=%d cfg=%v err=%v", setups, cfg, err)
 	}
 }

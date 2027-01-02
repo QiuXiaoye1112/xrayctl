@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/nulleaf/xrayctl/internal/cert"
-	"github.com/nulleaf/xrayctl/internal/protocol/builtin"
-	"github.com/nulleaf/xrayctl/internal/ui"
+	"github.com/nulleaf/flubox/internal/cert"
+	"github.com/nulleaf/flubox/internal/protocol/builtin"
+	"github.com/nulleaf/flubox/internal/ui"
 )
 
 // Dispatch keeps legacy invocations interactive. Named options opt into a
@@ -239,7 +239,7 @@ func parseFields(in io.Reader, args []string, allowed string, b *ui.Batch) ([]st
 
 func prepare(key string, p []string, b *ui.Batch) error {
 	v := b.Values
-	bad := fmt.Errorf("参数不完整或冲突，查看 xrayctl %s --help", key)
+	bad := fmt.Errorf("参数不完整或冲突，查看 flubox %s --help", key)
 	switch key {
 	case "inbound add", "outbound add":
 		if len(p) > 1 || len(p) == 1 && v["protocol"] != "" {
