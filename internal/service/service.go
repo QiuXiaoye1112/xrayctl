@@ -109,18 +109,24 @@ func (m *Manager) SetupRuntimeAccess() error {
 	}
 	initSys := m.Platform.DetectInitSystem()
 	if initSys == platform.InitOpenRC {
-		if _, err := user.LookupGroup(m.Paths.RuntimeGroup); err != nil {
-			_, _ = m.Platform.Run("addgroup", "-S", m.Paths.RuntimeGroup)
+		if _, err := user.LookupGroup(m.Paths.RuntimeGroup); err != nil && m.Paths.RuntimeGroup != "" {
+			if _, err := m.Platform.Run("addgroup", "-S", m.Paths.RuntimeGroup); err != nil {
+				return fmt.Errorf("addgroup failed: %w", err)
+			}
 			createdGroup = true
 		}
-		if _, err := user.Lookup(m.Paths.RuntimeUser); err != nil {
-			_, _ = m.Platform.Run("adduser", "-S", "-D", "-H", "-s", "/sbin/nologin", "-G", m.Paths.RuntimeGroup, m.Paths.RuntimeUser)
+		if _, err := user.Lookup(m.Paths.RuntimeUser); err != nil && m.Paths.RuntimeUser != "" {
+			if _, err := m.Platform.Run("adduser", "-S", "-D", "-H", "-s", "/sbin/nologin", "-G", m.Paths.RuntimeGroup, m.Paths.RuntimeUser); err != nil {
+				return fmt.Errorf("adduser failed: %w", err)
+			}
 			createdUser = true
 		}
 		logFiles = append(logFiles, filepath.Join(m.Paths.LogDir, "openrc.log"), filepath.Join(m.Paths.LogDir, "openrc-error.log"))
 	} else {
-		if _, err := user.LookupGroup(m.Paths.RuntimeGroup); err != nil {
-			_, _ = m.Platform.Run("groupadd", "--system", m.Paths.RuntimeGroup)
+		if _, err := user.LookupGroup(m.Paths.RuntimeGroup); err != nil && m.Paths.RuntimeGroup != "" {
+			if _, err := m.Platform.Run("groupadd", "--system", m.Paths.RuntimeGroup); err != nil {
+				return fmt.Errorf("groupadd failed: %w", err)
+			}
 			createdGroup = true
 		}
 		if _, err := user.Lookup(m.Paths.RuntimeUser); err != nil && m.Paths.RuntimeUser != "" {

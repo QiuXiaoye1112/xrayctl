@@ -57,3 +57,28 @@ jobs:
           sh -n alpine/install.sh
           bash -n scripts/build.sh
           bash scripts/build.sh
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Fetch modified core for fresh installation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url=$(awk -F'"' '/^[[:space:]]*XrayScopedURL[[:space:]]*=/ {print $2}' internal/config/paths.go)
+          tag=${url%/*}
+          gh release download "${tag##*/}" --repo "$GITHUB_REPOSITORY" --pattern "${url##*/}" --output "$RUNNER_TEMP/xray-scoped"
+      - name: Check fresh systemd installation and repair
+        run: |
+          bash scripts/build.sh
+          for pass in 1 2; do
+            sudo env FLUBOX_CORE_FILE="$RUNNER_TEMP/xray-scoped" ./dist/flubox install
+            sudo systemctl is-active flubox-xray
+            sudo cmp "$RUNNER_TEMP/xray-scoped" /usr/local/lib/flubox/xray
+            sudo test -s /etc/flubox/flubox.meta.json
+            /usr/local/bin/flubox version
+          done

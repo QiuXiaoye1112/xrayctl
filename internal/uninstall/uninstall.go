@@ -224,14 +224,14 @@ func (m *Manager) Run() error {
 	runStep("删除运行用户组", func() error {
 		ownedUser := jsonx.String(jsonx.Map(metaSnap, "managedResources"), "runtimeUserOwned")
 		ownedGroup := jsonx.String(jsonx.Map(metaSnap, "managedResources"), "runtimeGroupOwned")
-		if ownedUser != "" {
+		if ownedUser != "" && ownedUser == m.Paths.RuntimeUser {
 			if m.Platform.DetectInitSystem() == platform.InitOpenRC {
 				_, _ = m.Platform.Run("deluser", m.Paths.RuntimeUser)
 			} else {
 				_, _ = m.Platform.Run("userdel", m.Paths.RuntimeUser)
 			}
 		}
-		if ownedGroup != "" || m.Paths.RuntimeGroup == "flubox" {
+		if ownedGroup != "" && ownedGroup == m.Paths.RuntimeGroup {
 			if m.Platform.DetectInitSystem() == platform.InitOpenRC {
 				_, _ = m.Platform.Run("delgroup", m.Paths.RuntimeGroup)
 			} else {
